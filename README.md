@@ -11,7 +11,7 @@ Keyboards: German and Swiss QWERTZ, US QWERTY, French AZERTY.
 | 2 | The Hall of Doors | Helix movement with `h j k l`, and counts like `5j` |
 | 3 | The Little Door | Insert mode with the golden key: `i` puts the key into a lock, Esc pulls it out, `c` changes a wrong letter |
 | 4 | Drink Me | changing words quickly with `e`, `c` and `.` (repeat), the letters `e`, `c`, `i` and the full stop |
-| 5 | Curiouser and Curiouser | Helix's jumps: `gh gl gg ge gj gk g.` (squash the currants) |
+| 5 | Curiouser and Curiouser | Helix's `r` (replace), `f` (find) and jumps `gh gl gg ge g.` (fix the letters a mouse swaps) |
 | 6 | The Pool of Tears | select first, then act: `w x`, then `d`; `u` undoes; counts like `3w`, `2x`; `gh` to the line start |
 | 7 | Advice from a Caterpillar | more Insert mode: `a` after the cursor; challenge adds wrong words and line endings (`gl a`), mad a whole garbled poem with a line to delete (`x d`) |
 
@@ -72,7 +72,7 @@ src/
   Chapter/Hall.elm          chapter 2   (tiles in Chapter/Hall/Tiles.elm)
   Chapter/LittleDoor.elm    chapter 3
   Chapter/DrinkMe.elm       chapter 4
-  Chapter/Curiouser.elm     chapter 5   (the crumb table in Chapter/Curiouser/Table.elm)
+  Chapter/Curiouser.elm     chapter 5
   Chapter/Pool.elm          chapter 6
   Chapter/Caterpillar.elm   chapter 7
   Editor/Core.elm           a pure model of Helix: text, selection, modes, commands

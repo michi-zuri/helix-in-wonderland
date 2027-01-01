@@ -120,9 +120,9 @@ which also jump over dropped things (#89).
 3. Insert mode with the golden key: `i`, Esc, `c` on emojis that stand for
 words (#73, #107); typed letters are lowercase home row only. 4. `e`, `c` and `.` (repeat the last change) on words; typed letters
 add `e c i` and the full stop, no `o` (#74).
-5. `gh gl gg ge gj gk g.` (`gw` works but is deliberately not taught;
-finishing chapter 5 with only `gw` jumps and no mistake brings out the
-Cheshire Cat, an easter egg nothing announces).
+5. `r` (replace), `f` + letter (find), `;`, `gh gl gg ge g.` (#146; the
+currant chase with `gj gk` and the `gw` Cheshire Cat easter egg are gone,
+and `gw` is locked).
 6. `w`, `x`, `d`, `u`, counts like `3w`, `2x`, `gh`. 7. `a`, plus the Insert
 mode from chapter 3; Challenge adds `w c` and `gl a`, Mad adds `x d` for a
 line that doesn't belong.
@@ -210,8 +210,21 @@ of the first line", or `5h e`; `2gg` works too but isn't mentioned).
   chapter 3). "Our best" is computed (`DrinkMe.ourBest`) and played in a test.
   The key lies on the glass table and stays there while Alice shrinks.
   Word lists avoid `j` (it starts `j k`).
-- Chapter 5: lines without indents (#55); cheeky currants (`g.`) are shy and run
-  off once the cursor shares their line, screen row or column (#47).
+- Chapter 5 (#146, replacing the currant chase of #47/#55): Alice's address
+  for her feet's boots (book, chapter 2), four short lines. A little mouse
+  keeps swapping one letter for a wrong one (marked); `r` + the right letter
+  fixes it. The mouse only swaps letters typed by then (`swappable`: home
+  row without `j`, plus `e c i`) for others of them, so every fix is a
+  known key. Not fixed in time (15 / 8 / 4.5 s), the mouse "runs off with
+  it": a miss, and the letter stays wrong, without a clock, until fixed; the
+  chapter ends only when the address is right. Stages place swaps so one
+  way is quick: close by (`h l`), further along the line (`f` + letter,
+  placed so no earlier copy of that letter is in the way; `;` so `r`
+  changes one letter), another line (`gg ge gh gl`), anywhere (`g.`: a swap
+  is a change, as `Session.replaceChar` makes it). Helix's `f` searches
+  across lines and selects from the cursor, so `f` then `r` changes the
+  whole stretch; the panel then says to press `;` first. `r` leaves line
+  breaks alone (Helix would replace them too).
 - Chapter 7: Mad is Alice's garbled "You are old, Father William" (#65). A
   smoke-ring twist was discussed and postponed.
 
