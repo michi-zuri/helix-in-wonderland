@@ -1,4 +1,4 @@
-module Pixel.Sprites exposing (Entry, alice, aliceFalling, aliceStepping, aliceSwimming, catalogue, caterpillar, cheshireCat, fallingFramesPerSecond, goldenKey, mouse, tart, walkingFramesPerSecond, whiteRabbit)
+module Pixel.Sprites exposing (Entry, alice, aliceFalling, aliceStepping, aliceSwimming, catalogue, cheshireCat, fallingFramesPerSecond, goldenKey, mouse, tart, walkingFramesPerSecond, whiteRabbit)
 
 {-| The game's characters and props. Original pixel art, in the spirit of the
 1865 book rather than any film.

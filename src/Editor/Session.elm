@@ -1,6 +1,6 @@
 module Editor.Session exposing
     ( Session, start, fromBuffer, buffer, keystrokes, recentKeys, pendingCount, isWaiting, jumpLabels
-    , Outcome(..), press, isAfterJ, escapeConfig, splash, replaceChar, apply, withBuffer, matches, matchesExactly, exactLines, matchingLines
+    , Outcome(..), press, isAfterJ, escapeConfig, splash, replaceChar, apply, withBuffer, matches, matchesExactly, exactLines
     )
 
 {-| One player working on one text: the buffer plus what the status line
@@ -25,7 +25,7 @@ selects that word, as in Helix. Esc or a key that matches no label cancels.
 everything typed until Insert mode ended, or a `d`.
 
 @docs Session, start, fromBuffer, buffer, keystrokes, recentKeys, pendingCount, isWaiting, jumpLabels
-@docs Outcome, press, isAfterJ, escapeConfig, splash, replaceChar, apply, withBuffer, matches, matchesExactly, exactLines, matchingLines
+@docs Outcome, press, isAfterJ, escapeConfig, splash, replaceChar, apply, withBuffer, matches, matchesExactly, exactLines
 
 -}
 
@@ -496,15 +496,6 @@ out of the lock is `apply ExitInsert`.
 apply : Command -> Session -> Session
 apply command (Session s) =
     Session { s | buffer = Core.apply command s.buffer, count = "", afterG = False, jump = Nothing, recording = Nothing }
-
-
-{-| How many lines of the target already read right, line by line.
--}
-matchingLines : String -> Session -> Int
-matchingLines target session =
-    List.map2 (==) (normalize target) (normalize (Core.toString (buffer session)))
-        |> List.filter identity
-        |> List.length
 
 
 normalize : String -> List String

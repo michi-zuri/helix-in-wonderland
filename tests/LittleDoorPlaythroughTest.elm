@@ -206,7 +206,7 @@ dialogLines context run =
 
 allLines : Texts -> List String
 allLines texts =
-    hints texts ++ [ texts.caterpillar.escTip, texts.littleDoor.keySlipped ]
+    hints texts ++ [ texts.littleDoor.escTip, texts.littleDoor.keySlipped ]
 
 
 unique : List String -> List String
@@ -507,7 +507,7 @@ suite =
                     startIn qwerty "1"
                         |> pressIn qwerty (keys [ "6l", "i" ])
                         |> dialogLines qwerty
-                        |> Expect.equal [ english.texts.littleDoor.hintTurn, english.texts.caterpillar.escTip ]
+                        |> Expect.equal [ english.texts.littleDoor.hintTurn, english.texts.littleDoor.escTip ]
             , test "on QWERTZ, where [ needs AltGr, no word about Ctrl+[ (#97)" <|
                 \_ ->
                     start "1"

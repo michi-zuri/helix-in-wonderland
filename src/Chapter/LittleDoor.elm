@@ -451,7 +451,7 @@ giveHints context ( model, effects ) =
                 ( tell KeyIsIn
                     (Dialog.say Narrator (.littleDoor >> .hintTurn)
                         :: (if Layout.typesBracketEasily context.layout then
-                                [ Dialog.say Narrator (.caterpillar >> .escTip) ]
+                                [ Dialog.say Narrator (.littleDoor >> .escTip) ]
 
                             else
                                 []

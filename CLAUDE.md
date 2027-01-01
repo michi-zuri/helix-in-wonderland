@@ -123,9 +123,9 @@ add `e c i` and the full stop, no `o` (#74).
 5. `gh gl gg ge gj gk g.` (`gw` works but is deliberately not taught;
 finishing chapter 5 with only `gw` jumps and no mistake brings out the
 Cheshire Cat, an easter egg nothing announces).
-6. `w`, `x`, `d`, `u`, counts like `3w`, `2x`, `gh`. 7. `a`, plus the Insert
-mode from chapter 3; Challenge adds `w c` and `gl a`, Mad adds `x d` for a
-line that doesn't belong.
+6. `w`, `x`, `d`, `u`, counts like `3w`, `2x`, `gh`. This is the last chapter;
+finishing it shows the end card. (Chapter 7, Advice from a Caterpillar, taught
+`a`; it was deleted in #144, so no chapter teaches `a` now.)
 
 Chapter numbers changed over time: up to #68 Drink Me was 3 and the
 Caterpillar 6; #69–#70 briefly had a right-hand chapter first; since #73 the
@@ -133,7 +133,7 @@ order above holds. Read old issues with that in mind.
 
 - **New typing letters come in batches of at most 5** on top of those learned
   before (#71).
-- `e` and `b` are **locked** in chapters 6 and 7: the owner wants to teach them
+- `e` and `b` are **locked** in chapter 6: the owner wants to teach them
   later, with more thought about why they're needed.
 
 **Chapter specifics worth knowing**
@@ -174,8 +174,8 @@ order above holds. Read old issues with that in mind.
   dialogs few: Esc isn't announced (#83).
 - A chapter opens if the one before has a tart, or if it or any later chapter
   has one, so reordering never locks away what a player reached
-  (`Progress.isOpen`). Retired save names (`rabbit-hole-right-hand`) count for
-  nothing.
+  (`Progress.isOpen`). Retired save names (`rabbit-hole-right-hand`, `caterpillar`)
+  count for nothing.
 - Chapter 3: the key is Insert mode. `i` puts it into a lock (INSERT, the key
   sticks out of the keyhole of the cursor's line), every key then works the
   lock, `h j k l` too; Esc pulls it out. Missing words are gaps (two spaces
@@ -212,8 +212,11 @@ of the first line", or `5h e`; `2gg` works too but isn't mentioned).
   Word lists avoid `j` (it starts `j k`).
 - Chapter 5: lines without indents (#55); cheeky currants (`g.`) are shy and run
   off once the cursor shares their line, screen row or column (#47).
-- Chapter 7: Mad is Alice's garbled "You are old, Father William" (#65). A
-  smoke-ring twist was discussed and postponed.
+- Chapter 7 (Advice from a Caterpillar) is gone (#144). Its save name
+  `caterpillar` is retired like `rabbit-hole-right-hand`; the caterpillar
+  picture stays in the pixel editor. Its Mad poem was Alice's garbled "You
+  are old, Father William" (#65); a smoke-ring twist had been discussed and
+  postponed.
 
 ## Conventions (in addition to README.md)
 
