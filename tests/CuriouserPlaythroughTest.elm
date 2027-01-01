@@ -1,15 +1,14 @@
 module CuriouserPlaythroughTest exposing (suite)
 
-{-| Play chapter 5: squash the currants with Helix's `g` jumps.
+{-| Play chapter 5: fix the letters the mouse swaps, with `r`, `f` and the
+`g` jumps, through the real chapter (#146).
 -}
 
 import Chapter.Contract exposing (Context)
-import Chapter.Curiouser as Curiouser
-import Chapter.Curiouser.Table as Table exposing (Trick(..))
-import Chapter.Id exposing (ChapterId(..))
+import Chapter.Curiouser as Curiouser exposing (Trick(..))
 import Difficulty exposing (Difficulty(..))
 import Editor.Core as Core
-import Editor.Session as Session exposing (Session)
+import Editor.Session as Session
 import Expect
 import Keyboard.Layout exposing (Layout(..))
 import Language exposing (Language(..))
@@ -43,313 +42,343 @@ start difficulty =
         |> press [ difficulty ]
 
 
-readStory : Run Curiouser.Model -> Run Curiouser.Model
-readStory =
-    press (List.repeat 12 "Enter")
+text : Run Curiouser.Model -> String
+text run =
+    Core.toString (Session.buffer run.model.session)
 
 
-{-| The `gw` keys that land on a position: g, w and its label.
+cursor : Run Curiouser.Model -> Int
+cursor run =
+    Core.head (Session.buffer run.model.session)
+
+
+charAt : Int -> String -> String
+charAt position string =
+    String.slice position (position + 1) string
+
+
+lineOf : Int -> String -> Int
+lineOf position string =
+    String.left position string |> String.indexes "\n" |> List.length
+
+
+lineStarts : String -> List Int
+lineStarts string =
+    0 :: List.map ((+) 1) (String.indexes "\n" string)
+
+
+columnOf : Int -> String -> Int
+columnOf position string =
+    position - (lineStarts string |> List.filter (\lineStart -> lineStart <= position) |> List.maximum |> Maybe.withDefault 0)
+
+
+{-| Keys that get from the cursor onto `target` with what the chapter
+teaches: `h l` close by, `f` and a letter when it lands there, `gg ge` or
+`j k` to another line and `gh` to its start, `g.` to the latest swap.
 -}
-gwTo : Int -> Run Curiouser.Model -> List String
-gwTo position run =
+keysTo : Int -> Run Curiouser.Model -> List String
+keysTo target run =
     let
-        labelled =
-            press [ "g", "w" ] run
+        current =
+            text run
+
+        from =
+            cursor run
+
+        lastLine =
+            List.length (lineStarts current) - 2
+
+        alongTheLine origin =
+            let
+                letter =
+                    charAt target current
+
+                firstAfter =
+                    String.indexes letter (String.dropLeft (origin + 1) current) |> List.head |> Maybe.map ((+) (origin + 1))
+            in
+            if target == origin then
+                []
+
+            else if target < origin then
+                List.repeat (origin - target) "h"
+
+            else if firstAfter == Just target && target - origin > 3 then
+                [ "f", letter ]
+
+            else
+                List.repeat (target - origin) "l"
+
+        toLine =
+            let
+                targetLine =
+                    lineOf target current
+
+                fromLine =
+                    lineOf from current
+            in
+            if targetLine == 0 then
+                [ "g", "g" ]
+
+            else if targetLine == lastLine then
+                [ "g", "e" ]
+
+            else if targetLine > fromLine then
+                List.repeat (targetLine - fromLine) "j" ++ [ "g", "h" ]
+
+            else
+                List.repeat (fromLine - targetLine) "k" ++ [ "g", "h" ]
+
+        lineStart =
+            target - columnOf target current
     in
-    Session.jumpLabels labelled.model.session
-        |> List.filter (\label -> label.position == position)
-        |> List.head
-        |> Maybe.map (\label -> "g" :: "w" :: List.map String.fromChar (String.toList label.label))
-        |> Maybe.withDefault []
+    if lineOf target current == lineOf from current then
+        alongTheLine from
+
+    else
+        toLine ++ alongTheLine lineStart
 
 
-{-| A player who catches every currant with `gw` as soon as it appears.
+{-| Put one wrong letter right: get there, `;`, `r` and the letter.
 -}
-catchAll : Int -> Run Curiouser.Model -> Run Curiouser.Model
-catchAll stepsLeft run =
-    if stepsLeft <= 0 || Playthrough.finishedWith run /= Nothing || not (List.isEmpty run.model.letters) && run.model.nextLetter >= List.length run.model.letters && List.isEmpty run.model.currants then
+fixKeys : Int -> List String -> Run Curiouser.Model -> List String
+fixKeys target moves run =
+    moves ++ [ ";", "r", charAt target run.model.goal ]
+
+
+{-| A player who fixes every wrong letter as soon as it shows. In the last
+stage they use `g.`, which goes to the latest swap.
+-}
+fixAll : Int -> Run Curiouser.Model -> Run Curiouser.Model
+fixAll stepsLeft run =
+    if stepsLeft <= 0 || Playthrough.finishedWith run /= Nothing then
         run
 
     else
-        case run.model.currants of
-            currant :: _ ->
-                catchAll (stepsLeft - 1) (press (gwTo currant.position run) run)
+        case run.model.swaps of
+            swap :: _ ->
+                let
+                    latest =
+                        run.model.swaps |> List.reverse |> List.head
+
+                    moves =
+                        if swap.trick == LastChange && latest == Just swap then
+                            [ "g", "." ]
+
+                        else
+                            keysTo swap.position run
+                in
+                fixAll (stepsLeft - 1) (press (fixKeys swap.position moves run) run)
 
             [] ->
-                catchAll (stepsLeft - 1) (wait 100 run)
-
-
-{-| From `cursor`, do `keys` take the cursor to where `trick` puts a
-currant?
--}
-trickReaches : Trick -> Table.Spot -> List String -> Bool
-trickReaches trick cursor keys =
-    let
-        spot =
-            Random.step (Table.place trick cursor) (Random.initialSeed 1) |> Tuple.first
-
-        session =
-            Session.fromBuffer (Core.withWrap Table.wrapWidth (Core.fromString Table.text))
-
-        moveTo =
-            sessionPress (List.concat (List.repeat cursor.line [ "g", "j" ]))
-                >> sessionPress (List.repeat cursor.column "l")
-
-        landed =
-            session |> moveTo |> sessionPress keys
-    in
-    Core.head (Session.buffer landed) == Table.positionOf spot
-
-
-sessionPress : List String -> Session -> Session
-sessionPress keys session =
-    List.foldl
-        (\key current ->
-            case Session.press (always True) key current of
-                Session.Ran ran ->
-                    ran.session
-
-                Session.Waiting next ->
-                    next
-
-                Session.Locked next ->
-                    next
-
-                Session.Ignored next ->
-                    next
-        )
-        session
-        keys
-
-
-{-| Catch currants with `gw` until a cheeky one appears.
--}
-findRunner : Int -> Run Curiouser.Model -> Maybe ( Curiouser.Currant, Run Curiouser.Model )
-findRunner steps run =
-    case List.filter .runsBack run.model.currants of
-        runner :: _ ->
-            Just ( runner, run )
-
-        [] ->
-            if steps <= 0 then
-                Nothing
-
-            else
-                case run.model.currants of
-                    currant :: _ ->
-                        findRunner (steps - 1) (press (gwTo currant.position run) run)
+                case Curiouser.wrongPositions run.model of
+                    wrong :: _ ->
+                        fixAll (stepsLeft - 1) (press (fixKeys wrong (keysTo wrong run) run) run)
 
                     [] ->
-                        findRunner (steps - 1) (wait 100 run)
+                        fixAll (stepsLeft - 1) (wait 100 run |> readOn)
+
+
+{-| Once the closing story is up, Enter reads it to the end.
+-}
+readOn : Run Curiouser.Model -> Run Curiouser.Model
+readOn run =
+    if run.model.finished then
+        press (List.repeat 6 "Enter") run
+
+    else
+        run
+
+
+{-| Wait until the next swap shows.
+-}
+waitForSwap : Int -> Run Curiouser.Model -> Run Curiouser.Model
+waitForSwap stepsLeft run =
+    if stepsLeft <= 0 || not (List.isEmpty run.model.swaps) then
+        run
+
+    else
+        waitForSwap (stepsLeft - 1) (wait 50 run)
+
+
+{-| Fix swaps with `fixAll`'s keys until the next one is of `trick`.
+-}
+playUntil : Trick -> Int -> Run Curiouser.Model -> Run Curiouser.Model
+playUntil trick stepsLeft run =
+    let
+        waited =
+            waitForSwap 400 run
+    in
+    case waited.model.swaps of
+        swap :: _ ->
+            if swap.trick == trick || stepsLeft <= 0 then
+                waited
+
+            else
+                playUntil trick (stepsLeft - 1) (press (fixKeys swap.position (keysTo swap.position waited) waited) waited)
+
+        [] ->
+            waited
 
 
 suite : Test
 suite =
-    describe "Chapter 5: Curiouser and Curiouser"
-        [ describe "each currant is placed where its jump is the quick way"
-            [ test "at the far end of the line: gl" <|
-                \_ -> trickReaches LineEnds { line = 0, column = 0 } [ "g", "l" ] |> Expect.equal True
-            , test "or its start: gh" <|
-                \_ -> trickReaches LineEnds { line = 6, column = 26 } [ "g", "h" ] |> Expect.equal True
-            , test "on the last line, from near the top: ge" <|
-                \_ -> trickReaches FileEnds { line = 1, column = 6 } [ "g", "e" ] |> Expect.equal True
-            , test "or on the first line: gg" <|
-                \_ -> trickReaches FileEnds { line = 5, column = 12 } [ "g", "g" ] |> Expect.equal True
-            , test "on the real line after a long wrapped one: gj" <|
-                \_ -> trickReaches RealLines { line = 2, column = 6 } [ "g", "j" ] |> Expect.equal True
-            , test "from a short line, across the wrapped line above: gk gk" <|
-                \_ -> trickReaches RealLines { line = 3, column = 6 } [ "g", "k", "g", "k" ] |> Expect.equal True
-            ]
-        , describe "every difficulty can be finished, for its tarts"
+    describe "Chapter 5: the mouse swaps letters"
+        [ describe "every difficulty can be finished, for its tarts"
             (List.map
                 (\( key, difficulty ) ->
                     test (Difficulty.name context.texts difficulty) <|
                         \_ ->
                             start key
-                                |> catchAll 3000
-                                |> wait 200
-                                |> readStory
-                                |> (\run -> ( Playthrough.finishedWith run, List.length run.model.escaped ))
-                                |> Expect.equal ( Just (Difficulty.tarts difficulty), 0 )
+                                |> fixAll 2000
+                                |> (\run -> ( Playthrough.finishedWith run, run.model.escaped, run.model.fixed ))
+                                |> Expect.equal ( Just (Difficulty.tarts difficulty), 0, Curiouser.total difficulty )
                 )
                 [ ( "1", Easy ), ( "2", Challenge ), ( "3", Mad ) ]
             )
-        , test "the currants' letters come in the order of the hidden sentence" <|
-            \_ ->
-                start "1"
-                    |> catchAll 3000
-                    |> .model
-                    |> (\model -> List.filterMap (\index -> List.drop index model.letters |> List.head) model.squashed)
-                    |> String.fromList
-                    |> Expect.equal "EATMEANDGROWTALL"
-        , test "a currant left alone rolls away after its time" <|
-            \_ ->
-                start "2"
-                    |> wait (Curiouser.lifetime Challenge + 2000)
-                    |> .model
-                    |> .escaped
-                    |> Expect.equal [ 0 ]
-        , test "if every currant rolls away, the chapter still ends, with one tart" <|
-            \_ ->
-                start "3"
-                    |> wait 400000
-                    |> readStory
-                    |> Playthrough.finishedWith
-                    |> Expect.equal (Just 1)
-        , test "squashing really changes the table, so g. goes back there" <|
+        , test "the text is the address, in the language of the moment" <|
+            \_ -> start "1" |> text |> Expect.equal (context.texts.curiouser.address ++ "\n")
+        , test "the first swap is close to the cursor, and r fixes it" <|
             \_ ->
                 let
-                    caught =
-                        start "1" |> wait 1000 |> (\run -> press (Maybe.withDefault [] (Maybe.map (\c -> gwTo c.position run) (List.head run.model.currants))) run)
-
-                    squashedAt =
-                        caught.model.lastSquash
+                    run =
+                        start "1" |> waitForSwap 400
                 in
-                caught
-                    |> press [ "g", "h", "j", "g", "." ]
-                    |> .model
-                    |> .session
-                    |> Session.buffer
-                    |> Core.head
-                    |> Just
-                    |> Expect.equal squashedAt
-        , describe "cheeky currants are shy"
-            [ test "one runs back to the last squashed spot once the cursor is on its line" <|
-                \_ ->
-                    case findRunner 2000 (start "1") of
-                        Just ( runner, run ) ->
-                            let
-                                -- A crumb on the runner's line.
-                                beside =
-                                    if Table.spotOf runner.position |> .column |> (\c -> c >= 3) then
-                                        runner.position - 3
+                case run.model.swaps of
+                    [ swap ] ->
+                        Expect.all
+                            [ \_ -> abs (swap.position - cursor run) |> Expect.atMost 3
+                            , \_ -> Curiouser.wrongPositions run.model |> Expect.equal [ swap.position ]
+                            , \_ ->
+                                press (fixKeys swap.position (keysTo swap.position run) run) run
+                                    |> (\fixed -> ( fixed.model.fixed, Curiouser.wrongPositions fixed.model ))
+                                    |> Expect.equal ( 1, [] )
+                            ]
+                            ()
 
-                                    else
-                                        runner.position + 3
-                            in
-                            press (gwTo beside run) run
-                                |> .model
-                                |> .currants
-                                |> List.map .position
-                                |> Expect.equal (List.filterMap identity [ run.model.lastSquash ])
+                    _ ->
+                        Expect.fail "one swap expected"
+        , test "the mouse only swaps letters the player can type, for others of them" <|
+            \_ ->
+                let
+                    seen stepsLeft run found =
+                        if stepsLeft <= 0 || Playthrough.finishedWith run /= Nothing then
+                            found
 
-                        Nothing ->
-                            Expect.fail "no cheeky currant came"
-            , test "near, but not on its line or column, it stays put" <|
-                \_ ->
-                    case findRunner 2000 (start "1") of
-                        Just ( runner, run ) ->
-                            let
-                                runnerSpot =
-                                    Table.spotOf runner.position
+                        else
+                            case run.model.swaps of
+                                swap :: _ ->
+                                    seen (stepsLeft - 1)
+                                        (press (fixKeys swap.position (keysTo swap.position run) run) run)
+                                        (( charAt swap.position run.model.goal, charAt swap.position (text run) ) :: found)
 
-                                outOfSight =
-                                    (press [ "g", "w" ] run).model.session
-                                        |> Session.jumpLabels
-                                        |> List.map .position
-                                        |> List.filter (\position -> position /= runner.position && not (Table.isInSight runnerSpot (Table.spotOf position)))
-                                        |> List.sortBy (\position -> abs (position - runner.position))
-                                        |> List.head
-                                        |> Maybe.withDefault 0
-                            in
-                            press (gwTo outOfSight run) run
-                                |> .model
-                                |> .currants
-                                |> List.map .position
-                                |> Expect.equal [ runner.position ]
+                                [] ->
+                                    seen (stepsLeft - 1) (wait 100 run |> readOn) found
 
-                        Nothing ->
-                            Expect.fail "no cheeky currant came"
-            , test "in the last stage, every currant is cheeky" <|
-                \_ ->
-                    let
-                        lastStage run =
-                            List.filter (\currant -> toFloat currant.index >= 0.8 * toFloat (List.length run.model.letters)) run.model.currants
+                    typable letter =
+                        List.member letter (List.map String.fromChar Curiouser.swappable)
+                in
+                seen 2000 (start "3") []
+                    |> List.all (\( wanted, swapped ) -> typable wanted && typable swapped && wanted /= swapped)
+                    |> Expect.equal True
+        , test "a wrong letter further along the line: f and that letter lands on it" <|
+            \_ ->
+                let
+                    run =
+                        start "2" |> playUntil Find 40
+                in
+                case run.model.swaps of
+                    swap :: _ ->
+                        press [ "f", charAt swap.position (text run) ] run
+                            |> cursor
+                            |> Expect.equal swap.position
 
-                        collect steps found run =
-                            if steps <= 0 || Playthrough.finishedWith run /= Nothing then
-                                found
+                    [] ->
+                        Expect.fail "no swap"
+        , test "f then r without ; changes every selected letter" <|
+            \_ ->
+                let
+                    run =
+                        start "2" |> playUntil Find 40
+                in
+                case run.model.swaps of
+                    swap :: _ ->
+                        press [ "f", charAt swap.position (text run), "r", charAt swap.position run.model.goal ] run
+                            |> (\after -> List.length (Curiouser.wrongPositions after.model))
+                            |> Expect.atLeast 2
+
+                    [] ->
+                        Expect.fail "no swap"
+        , test "a swap is a change to the text, so g. jumps to it" <|
+            \_ ->
+                let
+                    run =
+                        start "1" |> playUntil LastChange 40
+                in
+                case run.model.swaps of
+                    swap :: _ ->
+                        press [ "g", "g", "g", "." ] run |> cursor |> Expect.equal swap.position
+
+                    [] ->
+                        Expect.fail "no swap"
+        , test "a wrong letter left alone: the mouse runs off with it, and it stays wrong" <|
+            \_ ->
+                let
+                    run =
+                        start "2" |> waitForSwap 400
+
+                    position =
+                        List.map .position run.model.swaps
+
+                    later =
+                        wait (Curiouser.lifetime Challenge + 100) run
+                in
+                ( later.model.escaped, List.all (\p -> List.member p (Curiouser.wrongPositions later.model)) position, Playthrough.toastCount later > Playthrough.toastCount run )
+                    |> Expect.equal ( 1, True, True )
+        , test "if the mouse gets away with every letter, fixing them afterwards still ends the chapter, with one tart" <|
+            \_ ->
+                start "3"
+                    |> wait (toFloat (Curiouser.total Mad) * (Curiouser.lifetime Mad + 1200))
+                    |> (\run ->
+                            if List.isEmpty run.model.swaps && run.model.spawned == Curiouser.total Mad then
+                                fixAll 500 run
 
                             else
-                                case run.model.currants of
-                                    currant :: _ ->
-                                        collect (steps - 1) (found ++ lastStage run) (press (gwTo currant.position run) run)
+                                run
+                       )
+                    |> Playthrough.finishedWith
+                    |> Expect.equal (Just 1)
+        , test "without the letters fixed, the chapter doesn't end" <|
+            \_ ->
+                start "3"
+                    |> wait (toFloat (Curiouser.total Mad) * (Curiouser.lifetime Mad + 1200))
+                    |> (\run -> ( run.model.finished, List.isEmpty (Curiouser.wrongPositions run.model) ))
+                    |> Expect.equal ( False, False )
+        , test "selecting, inserting and gw wait for later chapters" <|
+            \_ ->
+                let
+                    run =
+                        start "1"
+                in
+                [ [ "w" ], [ "x" ], [ "d" ], [ "i" ], [ "e" ], [ "b" ], [ "g", "w" ] ]
+                    |> List.map (\keys -> press keys run |> Playthrough.toastCount)
+                    |> List.all (\toasts -> toasts > Playthrough.toastCount run)
+                    |> Expect.equal True
+        , test "r, f, ; and the g jumps are unlocked" <|
+            \_ ->
+                [ Core.ReplaceWith 'a', Core.FindChar 1 'a', Core.CollapseSelection, Core.GotoLineStart, Core.GotoLineEnd, Core.GotoFileStart, Core.GotoLastLine, Core.GotoLastModification ]
+                    |> List.all Curiouser.isUnlocked
+                    |> Expect.equal True
+        , test "the German address keeps its length when the mouse swaps letters" <|
+            \_ ->
+                let
+                    german =
+                        { texts = Texts.forLanguage German, layout = SwissQwertz }
 
-                                    [] ->
-                                        collect (steps - 1) found (wait 100 run)
-                    in
-                    collect 3000 [] (start "2")
-                        |> Expect.all
-                            [ List.isEmpty >> Expect.equal False
-                            , List.all .runsBack >> Expect.equal True
-                            ]
-            ]
-        , describe "the easter egg"
-            [ test "a chapter of nothing but gw, every one a catch, brings the Cheshire Cat" <|
-                \_ -> start "1" |> catchAll 3000 |> wait 200 |> .model |> .cheshire |> Expect.equal True
-            , test "one other key, and the Cat stays away" <|
-                \_ -> start "1" |> press [ "h" ] |> catchAll 3000 |> wait 200 |> .model |> .cheshire |> Expect.equal False
-            , test "a gw that catches nothing spoils it too" <|
-                \_ ->
-                    start "1"
-                        |> wait 1000
-                        |> (\run -> press (gwTo 0 run) run)
-                        |> catchAll 3000
-                        |> wait 200
-                        |> .model
-                        |> .cheshire
-                        |> Expect.equal False
-            , test "nothing teaches gw" <|
-                \_ ->
-                    let
-                        texts =
-                            context.texts.curiouser
-                    in
-                    [ texts.intro4, texts.lineEnds, texts.fileEnds, texts.realLines, texts.lastChange, texts.allCheeky, (context.texts.chapter Curiouser).skill ]
-                        |> List.filter (String.contains "gw")
-                        |> Expect.equal []
-            ]
-        , describe "every jump the chapter teaches works inside the chapter"
-            (List.map
-                (\( keys, expected ) ->
-                    test (String.concat keys) <|
-                        \_ ->
-                            start "1"
-                                |> press keys
-                                |> .model
-                                |> .session
-                                |> Session.buffer
-                                |> Core.cursorLineColumn
-                                |> Expect.equal expected
-                )
-                [ ( [ "g", "l" ], ( 1, 28 ) )
-                , ( [ "g", "l", "g", "h" ], ( 1, 1 ) )
-                , ( [ "g", "e" ], ( 7, 1 ) )
-                , ( [ "g", "e", "g", "g" ], ( 1, 1 ) )
-                , ( [ "4", "g", "g" ], ( 4, 1 ) )
-                , ( [ "2", "g", "j" ], ( 2, 1 ) )
-                , ( [ "g", "j", "g", "j", "g", "k" ], ( 2, 1 ) )
-                ]
-            )
-        , test "selecting and editing keys wait for later chapters" <|
-            \_ ->
-                start "1"
-                    |> press [ "w", "x", "d", "i" ]
-                    |> .model
-                    |> .session
-                    |> Session.buffer
-                    |> Core.toString
-                    |> Expect.equal Table.text
-        , test "no line of the table is indented" <|
-            \_ ->
-                String.lines Table.text
-                    |> List.filter (String.startsWith " ")
-                    |> Expect.equal []
-        , test "the table wraps: the long third line takes three screen rows" <|
-            \_ ->
-                String.lines Table.text
-                    |> List.drop 2
-                    |> List.head
-                    |> Maybe.map (\row -> (String.length row + Table.wrapWidth - 1) // Table.wrapWidth)
-                    |> Expect.equal (Just 3)
+                    run =
+                        Playthrough.start (Curiouser.init (Random.initialSeed 4))
+                            |> Playthrough.sendAll (Curiouser.update german) (List.map Curiouser.KeyPressed (List.repeat 12 "Enter" ++ [ "1" ]))
+                            |> Playthrough.sendAll (Curiouser.update german) (List.repeat 40 (Curiouser.Frame 50))
+                in
+                ( String.length (text run), List.length (Curiouser.wrongPositions run.model) )
+                    |> Expect.equal ( String.length (german.texts.curiouser.address ++ "\n"), 1 )
         ]

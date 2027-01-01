@@ -10,4 +10,3 @@ type Speaker
     | Alice
     | WhiteRabbit
     | Mouse
-    | CheshireCat

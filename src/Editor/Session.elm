@@ -40,11 +40,19 @@ type Session
         , recentKeys : List String
         , count : String
         , afterG : Bool
+        , charPrompt : Maybe CharPrompt
         , jump : Maybe Jump
         , afterJ : Bool
         , recording : Maybe (List Command)
         , lastChange : Maybe (List Command)
         }
+
+
+{-| `f` (with its count) or `r` waiting for the character it works with.
+-}
+type CharPrompt
+    = FindPrompt Int
+    | ReplacePrompt
 
 
 {-| `gw` in progress: the labels, and the first letter once it is typed.
@@ -64,7 +72,7 @@ start text =
 -}
 fromBuffer : Buffer -> Session
 fromBuffer startingBuffer =
-    Session { buffer = startingBuffer, keystrokes = 0, recentKeys = [], count = "", afterG = False, jump = Nothing, afterJ = False, recording = Nothing, lastChange = Nothing }
+    Session { buffer = startingBuffer, keystrokes = 0, recentKeys = [], count = "", afterG = False, charPrompt = Nothing, jump = Nothing, afterJ = False, recording = Nothing, lastChange = Nothing }
 
 
 {-| The labels `gw` shows, at the start of each word they belong to. Once
@@ -108,7 +116,7 @@ chapter 3's key slipping out on mad throws away what was typed (#109).
 -}
 withBuffer : Buffer -> Session -> Session
 withBuffer earlier (Session s) =
-    Session { s | buffer = earlier, count = "", afterG = False, jump = Nothing, afterJ = False, recording = Nothing }
+    Session { s | buffer = earlier, count = "", afterG = False, charPrompt = Nothing, jump = Nothing, afterJ = False, recording = Nothing }
 
 
 keystrokes : Session -> Int
@@ -132,11 +140,12 @@ pendingCount (Session s) =
     s.count
 
 
-{-| Is a count, a `g` or a `gw` waiting for the rest of its command?
+{-| Is a count, a `g`, a `gw`, an `f` or an `r` waiting for the rest of its
+command?
 -}
 isWaiting : Session -> Bool
 isWaiting (Session s) =
-    s.count /= "" || s.afterG || s.jump /= Nothing
+    s.count /= "" || s.afterG || s.jump /= Nothing || s.charPrompt /= Nothing
 
 
 {-| `Waiting` is a key that starts a command without finishing it: a digit
@@ -237,6 +246,30 @@ isAfterJ (Session s) =
 
 pressNormally : (Command -> Bool) -> String -> Session -> Outcome
 pressNormally isUnlocked key (Session s) =
+    case ( Core.mode s.buffer, s.charPrompt ) of
+        ( Normal, Just prompt ) ->
+            -- The character after `f` or `r`; Esc or a key that types no
+            -- single character cancels, as in Helix.
+            let
+                settled =
+                    Session { s | charPrompt = Nothing, count = "" }
+            in
+            case ( String.toList key, prompt ) of
+                ( [ char ], FindPrompt count ) ->
+                    run isUnlocked key settled (Just (FindChar count char))
+
+                ( [ char ], ReplacePrompt ) ->
+                    run isUnlocked key settled (Just (ReplaceWith char))
+
+                _ ->
+                    Ignored settled
+
+        _ ->
+            pressCommandKey isUnlocked key (Session { s | charPrompt = Nothing })
+
+
+pressCommandKey : (Command -> Bool) -> String -> Session -> Outcome
+pressCommandKey isUnlocked key (Session s) =
     let
         mode =
             Core.mode s.buffer
@@ -273,6 +306,24 @@ pressNormally isUnlocked key (Session s) =
 
     else if mode == Normal && key == "g" then
         waitFor { s | afterG = True }
+
+    else if mode == Normal && key == "f" then
+        let
+            count =
+                String.toInt s.count |> Maybe.withDefault 1
+        in
+        if isUnlocked (FindChar count 'f') then
+            waitFor { s | charPrompt = Just (FindPrompt count), count = "" }
+
+        else
+            Locked (Session { s | count = "" })
+
+    else if mode == Normal && key == "r" then
+        if isUnlocked (ReplaceWith 'r') then
+            waitFor { s | charPrompt = Just ReplacePrompt, count = "" }
+
+        else
+            Locked (Session { s | count = "" })
 
     else if mode == Normal && isCountDigit key s.count then
         waitFor { s | count = s.count ++ key }
@@ -320,7 +371,7 @@ run isUnlocked key (Session s) maybeCommand =
             Core.mode s.buffer
 
         withoutCount =
-            Session { s | count = "", afterG = False, jump = Nothing }
+            Session { s | count = "", afterG = False, charPrompt = Nothing, jump = Nothing }
     in
     case maybeCommand of
         Just command ->

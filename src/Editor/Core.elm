@@ -90,6 +90,8 @@ type Command
     | MoveLineDown
     | MoveLineUp
     | GotoWord
+    | FindChar Int Char
+    | ReplaceWith Char
     | SelectRange { anchor : Int, head : Int }
     | CollapseSelection
     | Delete
@@ -330,6 +332,47 @@ apply command ((Buffer b) as buffer) =
             else
                 buffer
 
+        ( Normal, FindChar count char ) ->
+            -- Helix's `f`: select from the cursor up to and including the
+            -- `count`th `char` after it, across lines too. Not found: nothing
+            -- changes.
+            case findNth count char b.chars (b.head + 1) of
+                Just position ->
+                    select (Just { anchor = b.head, head = position }) buffer
+
+                Nothing ->
+                    buffer
+
+        ( Normal, ReplaceWith char ) ->
+            -- Helix's `r`: every selected character becomes `char`; the
+            -- selection stays. Line breaks stay too (Helix would replace
+            -- them as well, which only surprises a beginner).
+            let
+                ( first, last ) =
+                    selectionRange buffer
+
+                (Buffer saved) =
+                    saveHistory buffer
+
+                replaced =
+                    List.foldl
+                        (\position chars ->
+                            if Array.get position chars == Just '\n' then
+                                chars
+
+                            else
+                                Array.set position char chars
+                        )
+                        b.chars
+                        (List.range first last)
+            in
+            if replaced == b.chars then
+                buffer
+
+            else
+                Buffer { saved | chars = replaced }
+                    |> changedAt first
+
         ( Normal, SelectNextWordStart ) ->
             select (nextWordStart b.chars b.head) buffer
 
@@ -415,6 +458,24 @@ apply command ((Buffer b) as buffer) =
 
 
 -- COMMAND HELPERS
+
+
+{-| Where the `count`th `char` is, searching from `start` on.
+-}
+findNth : Int -> Char -> Array Char -> Int -> Maybe Int
+findNth count char chars start =
+    if count <= 0 || start >= Array.length chars then
+        Nothing
+
+    else if Array.get start chars == Just char then
+        if count == 1 then
+            Just start
+
+        else
+            findNth (count - 1) char chars (start + 1)
+
+    else
+        findNth count char chars (start + 1)
 
 
 moveTo : Int -> Buffer -> Buffer

@@ -240,26 +240,21 @@ type alias CuriouserTexts =
     , intro4 : String
     , finale1 : String
     , finale2 : String
-    , easyLetters : String
-    , challengeLetters : String
-    , madLetters : String
-    , cake : String
+    , address : String
     , chooseTitle : String
     , chooseHint : String
     , easyInfo : String
     , challengeInfo : String
     , madInfo : String
-    , lineEnds : String
-    , fileEnds : String
-    , realLines : String
-    , lastChange : String
-    , allCheeky : String
-    , cheshireAppears : String
-    , cheshireSays : String
+    , hintNear : String
+    , hintFind : String
+    , hintLines : String
+    , hintLastChange : String
+    , hintOverwrote : String
+    , hintCleanUp : String
     , newTrick : String -> String
     , escaped : String
-    , currants : String
-    , squashed : String
+    , fixed : String
     }
 
 
@@ -362,9 +357,6 @@ english =
 
                 Mouse ->
                     "Mouse"
-
-                CheshireCat ->
-                    "Cheshire Cat"
     , layoutDetected = \layout -> "Your keyboard looks like " ++ layout ++ ". Switched."
     , notYet = "That key belongs to a later chapter."
     , locked = "locked"
@@ -389,7 +381,7 @@ english =
                     { name = "Drink Me", skill = "Typing words, new keys e and i", lesson = "Words with e and i, thumb on the space bar." }
 
                 Curiouser ->
-                    { name = "Curiouser and Curiouser", skill = "Helix jumps: gh gl gg ge gj gk g.", lesson = "Squash the currants with Helix's g jumps." }
+                    { name = "Curiouser and Curiouser", skill = "Helix: r replaces, f finds, g jumps", lesson = "Fix the letters the mouse swaps: get there with f and g, then r." }
 
                 PoolOfTears ->
                     { name = "The Pool of Tears", skill = "Helix: w x select, d deletes, u undo, counts", lesson = "Select first, then act: w or x, then d. u undoes." }
@@ -573,32 +565,33 @@ english =
         , bottle = "DRINK ME"
         }
     , curiouser =
-        { intro1 = "Soon Alice's eye fell on a little glass box under the table. Inside was a very small cake, with the words EAT ME beautifully marked in currants."
-        , intro2 = "Well, I'll eat it! If it makes me grow larger, I can reach the key."
-        , intro3 = "But as she lifted the lid, the currant letters hopped off the cake and scattered over the crumbs on the table!"
-        , intro4 = "Squash every currant before it rolls away: move the cursor onto it. Helix has jumps that start with g. They will come in handy."
-        , finale1 = "Alice ate the cake to the very last crumb. \"Curiouser and curiouser!\" she cried. She was opening out like the largest telescope that ever was."
-        , finale2 = "Good-bye, feet!"
-        , easyLetters = "EAT ME AND GROW TALL"
-        , challengeLetters = "OPENING OUT LIKE A TELESCOPE"
-        , madLetters = "GOOD BYE FEET WHO WILL PUT ON YOUR SHOES"
-        , cake = "EAT ME"
-        , chooseTitle = "How quick are the currants?"
+        { intro1 = "Alice ate the little cake to the very last crumb. \"Curiouser and curiouser!\" she cried. She was opening out like the largest telescope that ever was."
+        , intro2 = "Good-bye, feet! I shall send you a new pair of boots every Christmas. This will be the address."
+        , intro3 = "But a little mouse scampered across the table and began to swap the letters!"
+        , intro4 = "Fix every wrong letter before the mouse runs off with it. In Helix, r replaces a letter."
+        , finale1 = "The address was right at last, and the little mouse scampered off."
+        , finale2 = "Oh dear, what nonsense I'm talking!"
+        , address =
+            lines
+                [ "Alice's Right Foot, Esq."
+                , "Hearthrug,"
+                , "near the Fender,"
+                , "(with Alice's love)."
+                ]
+        , chooseTitle = "How quick is the mouse?"
         , chooseHint = "j / k to choose · Enter to start"
-        , easyInfo = "Slow currants, one at a time."
-        , challengeInfo = "Quick currants."
-        , madInfo = "Very quick currants, two at once at the end."
-        , lineEnds = "A currant at the end of your line! g then l jumps to the end of the line, g then h to its start."
-        , fileEnds = "A currant on the first or the last line! g then g jumps to the very first line, g then e to the last."
-        , realLines = "Long lines go on over more rows (↪). j moves one row; g then j jumps to the next real line, g then k to the one before."
-        , lastChange = "Cheeky currants are shy: once you get onto their line or column, they run back to where you squashed the last one. g then . jumps to your last change."
-        , allCheeky = "Every currant is cheeky now! Get onto its line or column, then catch it with g then ."
-        , cheshireAppears = "Then, slowly, a grin appeared in the air above the table, and after it, the rest of a Cat."
-        , cheshireSays = "Every currant caught with gw, and not one slip! We're all mad here. You must be too, or you wouldn't have come."
+        , easyInfo = "A slow mouse. Lots of time for every letter."
+        , challengeInfo = "A quick mouse."
+        , madInfo = "A very quick mouse, two letters at once at the end."
+        , hintNear = "The mouse swapped a letter! Move onto it with h or l, then press r and the right letter."
+        , hintFind = "A wrong letter further along? f and a letter jumps onto the next one. Then ; makes the selection small, so r fixes just that letter."
+        , hintLines = "A wrong letter on another line! g g jumps to the first line, g e to the last. g h and g l jump to the start and the end of a line."
+        , hintLastChange = "The mouse is quick now! g then . jumps straight to its latest swap."
+        , hintOverwrote = "Oops, r changed every selected letter! Press ; before r to fix just one."
+        , hintCleanUp = "The mouse has gone. Fix the letters that are still wrong."
         , newTrick = \keys -> "New trick: " ++ keys
-        , escaped = "A currant rolled away!"
-        , currants = "Currants"
-        , squashed = "Squashed"
+        , escaped = "The mouse got away with a letter!"
+        , fixed = "Fixed"
         }
     , pool =
         { intro1 = "Alice cried so much that her tears made a pool. Now the words of her poem float in it, and the pool keeps splashing extra words in."
@@ -710,9 +703,6 @@ german =
 
                 Mouse ->
                     "Maus"
-
-                CheshireCat ->
-                    "Grinsekatze"
     , layoutDetected = \layout -> "Deine Tastatur sieht nach " ++ layout ++ " aus. Umgestellt."
     , notYet = "Diese Taste kommt erst in einem späteren Kapitel."
     , locked = "gesperrt"
@@ -737,7 +727,7 @@ german =
                     { name = "Trink mich", skill = "Wörter tippen, neue Tasten e und i", lesson = "Wörter mit e und i, Daumen auf der Leertaste." }
 
                 Curiouser ->
-                    { name = "Immer merkwürdiger", skill = "Helix-Sprünge: gh gl gg ge gj gk g.", lesson = "Zerdrück die Korinthen mit den g-Sprüngen von Helix." }
+                    { name = "Immer merkwürdiger", skill = "Helix: r ersetzt, f findet, g springt", lesson = "Flicke die Buchstaben, die die Maus vertauscht: hin mit f und g, dann r." }
 
                 PoolOfTears ->
                     { name = "Der Tränenteich", skill = "Helix: w x wählen, d löscht, u zurück, Zahlen", lesson = "Erst auswählen, dann handeln: w oder x, dann d. u macht rückgängig." }
@@ -921,32 +911,33 @@ german =
         , bottle = "TRINK MICH"
         }
     , curiouser =
-        { intro1 = "Bald fiel Alices Blick auf ein Glaskästchen unter dem Tisch. Darin lag ein winziger Kuchen, auf dem mit Korinthen wunderschön ISS MICH geschrieben stand."
-        , intro2 = "Gut, ich esse ihn! Wenn ich davon grösser werde, komme ich an den Schlüssel."
-        , intro3 = "Doch als sie den Deckel hob, hüpften die Korinthen-Buchstaben vom Kuchen und verteilten sich über die Krümel auf dem Tisch!"
-        , intro4 = "Zerdrück jede Korinthe, bevor sie wegrollt: Bring den Cursor auf sie. Helix hat Sprünge, die mit g anfangen. Die werden dir helfen."
-        , finale1 = "Alice ass den Kuchen bis zum letzten Krümel. «Immer merkwürdiger!», rief sie. Sie zog sich aus wie das grösste Fernrohr, das es je gab."
-        , finale2 = "Lebt wohl, Füsse!"
-        , easyLetters = "ISS MICH UND WACHSE"
-        , challengeLetters = "ICH GEHE AUF WIE EIN FERNROHR"
-        , madLetters = "LEBT WOHL FÜSSE WER ZIEHT EUCH SCHUHE AN"
-        , cake = "ISS MICH"
-        , chooseTitle = "Wie schnell sind die Korinthen?"
+        { intro1 = "Alice ass den kleinen Kuchen bis zum letzten Krümel. «Immer merkwürdiger!», rief sie. Sie zog sich aus wie das grösste Fernrohr, das es je gab."
+        , intro2 = "Lebt wohl, Füsse! Ich schicke euch jede Weihnachten ein Paar neue Stiefel. Das wird die Adresse."
+        , intro3 = "Aber eine kleine Maus huschte über den Tisch und fing an, Buchstaben zu vertauschen!"
+        , intro4 = "Flicke jeden falschen Buchstaben, bevor die Maus damit davonläuft. In Helix ersetzt r einen Buchstaben."
+        , finale1 = "Endlich stimmte die Adresse, und die kleine Maus huschte davon."
+        , finale2 = "Ach du meine Güte, was rede ich für einen Unsinn!"
+        , address =
+            lines
+                [ "Herrn Alices Rechter Fuss,"
+                , "Kaminvorleger,"
+                , "nahe beim Ofengitter,"
+                , "(mit Alices Liebe)."
+                ]
+        , chooseTitle = "Wie schnell ist die Maus?"
         , chooseHint = "j / k zum Wählen · Enter zum Starten"
-        , easyInfo = "Langsame Korinthen, eine nach der anderen."
-        , challengeInfo = "Schnelle Korinthen."
-        , madInfo = "Sehr schnelle Korinthen, am Schluss zwei auf einmal."
-        , lineEnds = "Eine Korinthe am Ende deiner Zeile! g und dann l springt ans Zeilenende, g und dann h an den Anfang."
-        , fileEnds = "Eine Korinthe auf der ersten oder letzten Zeile! g und dann g springt zur allerersten Zeile, g und dann e zur letzten."
-        , realLines = "Lange Zeilen gehen auf weiteren Reihen weiter (↪). j geht eine Reihe weiter; g und dann j springt zur nächsten echten Zeile, g und dann k zur vorherigen."
-        , lastChange = "Freche Korinthen sind scheu: Sobald du auf ihre Zeile oder Spalte kommst, rennen sie dorthin zurück, wo du die letzte zerdrückt hast. g und dann . springt zu deiner letzten Änderung."
-        , allCheeky = "Jetzt sind alle Korinthen frech! Komm auf ihre Zeile oder Spalte, dann fang sie mit g und dann ."
-        , cheshireAppears = "Da erschien langsam ein Grinsen in der Luft über dem Tisch, und danach der Rest einer Katze."
-        , cheshireSays = "Jede Korinthe mit gw erwischt, und kein einziger Fehler! Wir sind hier alle verrückt. Du musst es auch sein, sonst wärst du nicht hergekommen."
+        , easyInfo = "Eine langsame Maus. Viel Zeit für jeden Buchstaben."
+        , challengeInfo = "Eine schnelle Maus."
+        , madInfo = "Eine sehr schnelle Maus, am Schluss zwei Buchstaben auf einmal."
+        , hintNear = "Die Maus hat einen Buchstaben vertauscht! Geh mit h oder l darauf, dann drück r und den richtigen Buchstaben."
+        , hintFind = "Ein falscher Buchstabe weiter hinten? f und ein Buchstabe springt auf den nächsten solchen. Dann macht ; die Auswahl klein, damit r nur diesen Buchstaben flickt."
+        , hintLines = "Ein falscher Buchstabe auf einer anderen Zeile! g g springt zur ersten Zeile, g e zur letzten. g h und g l springen an den Anfang und ans Ende einer Zeile."
+        , hintLastChange = "Jetzt ist die Maus schnell! g und dann . springt direkt zu ihrem letzten Tausch."
+        , hintOverwrote = "Hoppla, r hat jeden ausgewählten Buchstaben geändert! Drück ; vor r, um nur einen zu flicken."
+        , hintCleanUp = "Die Maus ist weg. Flicke die Buchstaben, die noch falsch sind."
         , newTrick = \keys -> "Neuer Trick: " ++ keys
-        , escaped = "Eine Korinthe ist weggerollt!"
-        , currants = "Korinthen"
-        , squashed = "Zerdrückt"
+        , escaped = "Die Maus ist mit einem Buchstaben davongelaufen!"
+        , fixed = "Geflickt"
         }
     , pool =
         { intro1 = "Alice hatte so viel geweint, dass ihre Tränen einen Teich bildeten. Jetzt schwimmt ihr Gedicht darin, und der Teich spritzt immer neue Wörter hinein."

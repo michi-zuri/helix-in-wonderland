@@ -1,27 +1,27 @@
-module Chapter.Curiouser exposing (Currant, Model, Msg(..), init, lifetime, update, view)
+module Chapter.Curiouser exposing (Model, Msg(..), Swap, Trick(..), init, isUnlocked, lifetime, swappable, total, update, view, wrongPositions)
 
-{-| Chapter 5, "Curiouser and Curiouser": Helix's jumps that start with
-`g`, played like whack-a-mole. The currant letters of the EAT ME cake hop
-onto the crumbs on the table; the cursor reaching one squashes it.
+{-| Chapter 5, "Curiouser and Curiouser": Helix's `r` (replace), `f`
+(find a character) and the `g` jumps (#146).
 
-Stages bring in one jump at a time, each with currants placed so that jump
-is the quick way there (`Chapter.Curiouser.Table`): `gl` and `gh`, then
-`gg` and `ge`, then `gj` and `gk` on long wrapped lines, then `g.`: cheeky currants
-that run back to where the last one was squashed as soon as the cursor gets
-onto their line or column. In the last stage every currant is cheeky.
+Alice, grown tall after the cake, writes down the address for the boots she
+will send her feet. A little mouse keeps swapping one of its letters for a
+wrong one; the player gets there and puts it right with `r` and the right
+letter before the mouse runs off with it. A letter the mouse got away with
+stays wrong, without a clock, and must still be fixed.
 
-`gw` works too, but nothing teaches it. A player who finishes the whole
-chapter with nothing but `gw` and labels, every one a catch, meets the
-Cheshire Cat at the end (`gwOnly`): an easter egg nothing announces.
+Stages bring in one way to get there at a time, each with wrong letters
+placed so that way is the quick one: close by (`h l`, then `r`), further
+along the line (`f` + letter, `;`, `r`), on another line (`gg ge gh gl`),
+anywhere (`g.`, which jumps to the mouse's latest swap, a real change to
+the text). The mouse only ever swaps letters the player can type by now
+(`swappable`), and only for others of them, so every fix is a known key.
 
-The table is a Helix buffer with soft wrap; squashing really changes the
-text (`Session.replaceChar`), which is what `g.` jumps back to. The
-currants' letters, in order, spell a hidden sentence (`Texts.CuriouserTexts`).
+The text is only ever changed by `r` and the mouse, so it keeps its length
+and every position can be compared with the address (`wrongPositions`).
 
 -}
 
 import Chapter.Contract as Contract exposing (Context, Effect(..), Sound(..))
-import Chapter.Curiouser.Table as Table exposing (Spot, Trick(..))
 import Chapter.Story as Story exposing (Story)
 import Difficulty exposing (Difficulty(..))
 import Editor.Core as Core exposing (Command(..))
@@ -43,49 +43,82 @@ import Ui.DifficultyChoice as DifficultyChoice exposing (Choice)
 
 file : String
 file =
-    "05_eat_me.txt"
+    "05_address.txt"
 
 
 
 -- TUNING
 
 
-{-| How long a currant waits to be squashed before it rolls away, in
-milliseconds.
+{-| How long a wrong letter waits to be fixed before the mouse runs off
+with it, in milliseconds.
 -}
 lifetime : Difficulty -> Float
 lifetime difficulty =
     case difficulty of
         Easy ->
-            9000
+            15000
 
         Challenge ->
-            5500
+            8000
 
         Mad ->
-            3500
+            4500
 
 
-{-| In the last milliseconds of its life a currant blinks.
+{-| How many letters the mouse swaps in the whole chapter.
+-}
+total : Difficulty -> Int
+total difficulty =
+    case difficulty of
+        Easy ->
+            12
+
+        Challenge ->
+            16
+
+        Mad ->
+            20
+
+
+{-| In the last milliseconds before the mouse runs off, the letter blinks.
 -}
 hurryMilliseconds : Float
 hurryMilliseconds =
-    1500
+    2000
 
 
-{-| The pause before the next currant hops off the cake.
+{-| The pause before the next swap.
 -}
 gapMilliseconds : Float
 gapMilliseconds =
-    700
+    1000
+
+
+{-| The letters typed by chapter 5: the home row and `e c i` (chapter 4).
+`j` is left out: in Insert mode elsewhere it starts `j k`.
+-}
+swappable : List Char
+swappable =
+    String.toList "asdfghklec" ++ [ 'i' ]
+
+
+{-| Where the mouse swaps a letter, so that one way of getting there is the
+quick one.
+-}
+type Trick
+    = Near
+    | Find
+    | OtherLine
+    | LastChange
 
 
 {-| How much of the chapter each stage takes, in order; the rest is the
-final stage, where every currant is cheeky.
+last stage, anywhere (`g.`).
 -}
 stages : List ( Float, Trick )
 stages =
-    [ ( 0.2, LineEnds ), ( 0.4, FileEnds ), ( 0.6, RealLines ), ( 0.8, LastChange ) ]
+    [ ( 0.25, Near ), ( 0.5, Find ), ( 0.75, OtherLine ) ]
 
 
 
@@ -96,39 +129,33 @@ type alias Model =
     { story : Story
     , choice : Choice
     , difficulty : Maybe Difficulty
+    , goal : String
     , session : Session
     , seed : Random.Seed
     , clock : Float
-    , letters : List Char
-    , nextLetter : Int
-    , currants : List Currant
-    , marks : List Mark
-    , squashed : List Int
-    , escaped : List Int
+    , spawned : Int
+    , swaps : List Swap
+    , fixed : Int
+    , escaped : Int
+    , leftWrong : List Int
     , untilNext : Float
-    , lastSquash : Maybe Int
-    , gwOnly : Bool
-    , gwStep : Int
-    , cheshire : Bool
+    , marks : List Mark
+    , finished : Bool
     }
 
 
-{-| A currant on the table. `runsBack` currants run to the last squashed
-spot once the cursor gets onto their line or column.
+{-| A letter the mouse swapped, with the clock running.
 -}
-type alias Currant =
+type alias Swap =
     { index : Int
-    , letter : Char
     , position : Int
     , age : Float
     , trick : Trick
-    , runsBack : Bool
     }
 
 
-{-| What the editor draws over the crumbs. Kept in the model and changed
-only when a currant appears, moves, blinks or goes, so the editor is not
-drawn again every animation frame.
+{-| What the editor draws over wrong letters. Kept in the model and changed
+only when something changes, so the editor is not drawn again every frame.
 -}
 type alias Mark =
     { position : Int, text : Char, class : String }
@@ -144,59 +171,73 @@ init seed =
             ]
     , choice = DifficultyChoice.start 0
     , difficulty = Nothing
-    , session = Session.fromBuffer (Core.withWrap Table.wrapWidth (Core.fromString Table.text))
+    , goal = ""
+    , session = Session.start ""
     , seed = seed
     , clock = 0
-    , letters = []
-    , nextLetter = 0
-    , currants = []
-    , marks = []
-    , squashed = []
-    , escaped = []
+    , spawned = 0
+    , swaps = []
+    , fixed = 0
+    , escaped = 0
+    , leftWrong = []
     , untilNext = gapMilliseconds
-    , lastSquash = Nothing
-    , gwOnly = True
-    , gwStep = 0
-    , cheshire = False
+    , marks = []
+    , finished = False
     }
 
 
-lettersFor : Texts -> Difficulty -> List Char
-lettersFor texts difficulty =
-    (case difficulty of
-        Easy ->
-            texts.curiouser.easyLetters
-
-        Challenge ->
-            texts.curiouser.challengeLetters
-
-        Mad ->
-            texts.curiouser.madLetters
-    )
-        |> String.toList
-        |> List.filter ((/=) ' ')
-
-
-{-| The stage of the currant with this index: one trick being learned, or
-`Nothing` for the last stage, where every trick comes up.
+{-| Every position where the text isn't the address.
 -}
-stageOf : Model -> Int -> Maybe Trick
-stageOf model index =
+wrongPositions : Model -> List Int
+wrongPositions model =
+    List.map2 Tuple.pair
+        (String.toList model.goal)
+        (String.toList (Core.toString (Session.buffer model.session)))
+        |> List.indexedMap
+            (\index ( wanted, actual ) ->
+                if wanted /= actual then
+                    Just index
+
+                else
+                    Nothing
+            )
+        |> List.filterMap identity
+
+
+goalCharAt : Model -> Int -> Maybe Char
+goalCharAt model position =
+    String.slice position (position + 1) model.goal |> String.toList |> List.head
+
+
+textCharAt : Model -> Int -> Maybe Char
+textCharAt model position =
+    Core.toString (Session.buffer model.session)
+        |> String.slice position (position + 1)
+        |> String.toList
+        |> List.head
+
+
+{-| The stage of the swap with this index.
+-}
+stageOf : Difficulty -> Int -> Trick
+stageOf difficulty index =
     let
         progress =
-            toFloat index / toFloat (max 1 (List.length model.letters))
+            toFloat index / toFloat (total difficulty)
     in
     stages
         |> List.filter (\( until, _ ) -> progress < until)
         |> List.head
         |> Maybe.map Tuple.second
+        |> Maybe.withDefault LastChange
 
 
-{-| How many currants can be on the table at once.
+{-| How many wrong letters the mouse keeps going at once: two at the end
+on mad.
 -}
-atOnce : Model -> Int
-atOnce model =
-    if model.difficulty == Just Mad && stageOf model model.nextLetter == Nothing then
+atOnce : Difficulty -> Int -> Int
+atOnce difficulty index =
+    if difficulty == Mad && stageOf difficulty index == LastChange then
         2
 
     else
@@ -221,7 +262,7 @@ update context msg model =
                     if Story.isPlaying model.story then
                         case model.difficulty of
                             Just _ ->
-                                jump key model
+                                fix key model
 
                             Nothing ->
                                 choose context.texts key model
@@ -246,6 +287,8 @@ update context msg model =
                 |> flow milliseconds
 
 
+{-| Picking the difficulty fixes the address in the language of the moment.
+-}
 choose : Texts -> String -> Model -> ( Model, List Effect )
 choose texts key model =
     case DifficultyChoice.press model.clock key model.choice of
@@ -253,22 +296,35 @@ choose texts key model =
             ( { model | choice = choice }, [ PlaySound TickSound ] )
 
         DifficultyChoice.Picked difficulty ->
-            ( { model | difficulty = Just difficulty, letters = lettersFor texts difficulty }, [ PlaySound PickupSound ] )
+            let
+                session =
+                    Session.start texts.curiouser.address
+            in
+            ( { model
+                | difficulty = Just difficulty
+                , session = session
+                , goal = Core.toString (Session.buffer session)
+              }
+            , [ PlaySound PickupSound ]
+            )
 
         DifficultyChoice.Unchanged ->
             ( model, [] )
 
 
-{-| Moving, counts, and the `g` jumps. Selecting and editing come in the
-next chapters.
+{-| Moving, counts, the `g` jumps, `f`, `;` and `r`. `gw` stays locked:
+its selection would make `r` change a whole word.
 -}
 isUnlocked : Command -> Bool
 isUnlocked command =
     case command of
-        SelectRange _ ->
+        GotoLineNumber _ ->
             True
 
-        GotoLineNumber _ ->
+        FindChar _ _ ->
+            True
+
+        ReplaceWith _ ->
             True
 
         _ ->
@@ -285,48 +341,29 @@ isUnlocked command =
                 , GotoFileStart
                 , GotoLastLine
                 , GotoLastModification
-                , GotoWord
                 , CollapseSelection
                 ]
 
 
-jump : String -> Model -> ( Model, List Effect )
-jump key model =
-    let
-        -- For the easter egg: is this key the next one of `g w` + label?
-        fitsGw =
-            case model.gwStep of
-                0 ->
-                    key == "g"
+fix : String -> Model -> ( Model, List Effect )
+fix key model =
+    if model.finished then
+        ( model, [] )
 
-                1 ->
-                    key == "w"
+    else
+        case Session.press isUnlocked key model.session of
+            Session.Ran ran ->
+                checkFixed { model | session = ran.session }
+                    |> andThen finishIfDone
 
-                _ ->
-                    True
-    in
-    case Session.press isUnlocked key model.session of
-        Session.Ran ran ->
-            let
-                ( squashed, effects ) =
-                    squash { model | session = ran.session }
+            Session.Waiting session ->
+                ( { model | session = session }, [] )
 
-                caughtWithGw =
-                    fitsGw && model.gwStep == 3 && List.length squashed.squashed > List.length model.squashed
-            in
-            ( { squashed | gwOnly = model.gwOnly && caughtWithGw, gwStep = 0 }, effects )
-                |> andThen runBack
+            Session.Locked session ->
+                ( { model | session = session }, [ ShowToast .notYet, PlaySound ErrorSound ] )
 
-        Session.Waiting session ->
-            ( { model | session = session, gwOnly = model.gwOnly && fitsGw && model.gwStep < 3, gwStep = model.gwStep + 1 }
-            , []
-            )
-
-        Session.Locked session ->
-            ( { model | session = session, gwOnly = False, gwStep = 0 }, [ ShowToast .notYet, PlaySound ErrorSound ] )
-
-        Session.Ignored session ->
-            ( { model | session = session, gwOnly = False, gwStep = 0 }, [] )
+            Session.Ignored session ->
+                ( { model | session = session }, [] )
 
 
 andThen : (Model -> ( Model, List Effect )) -> ( Model, List Effect ) -> ( Model, List Effect )
@@ -334,113 +371,74 @@ andThen next ( model, effects ) =
     next model |> Tuple.mapSecond ((++) effects)
 
 
-cursorSpot : Model -> Spot
-cursorSpot model =
-    Table.spotOf (Core.head (Session.buffer model.session))
-
-
-{-| Is the cursor on the currant, or the currant inside what `gw` selected?
+{-| Swaps that are right again count as fixed; letters the mouse got away
+with that are right again are off the list.
 -}
-isCaught : Model -> Currant -> Bool
-isCaught model currant =
+checkFixed : Model -> ( Model, List Effect )
+checkFixed model =
     let
-        ( first, last ) =
-            Core.selectionRange (Session.buffer model.session)
-    in
-    currant.position >= first && currant.position <= last
+        wrong =
+            wrongPositions model
 
+        ( stillWrong, nowRight ) =
+            List.partition (\swap -> List.member swap.position wrong) model.swaps
 
-{-| Squash every currant the cursor reached: the crumb under it becomes a
-splat, a real change to the text, so `g.` goes back there.
--}
-squash : Model -> ( Model, List Effect )
-squash model =
-    case List.filter (isCaught model) model.currants of
-        [] ->
-            ( model, [] )
+        next =
+            { model
+                | swaps = stillWrong
+                , fixed = model.fixed + List.length nowRight
+                , leftWrong = List.filter (\position -> List.member position wrong) model.leftWrong
+                , untilNext =
+                    if List.isEmpty nowRight then
+                        model.untilNext
 
-        caught ->
-            ( { model
-                | currants = List.filter (not << isCaught model) model.currants
-                , squashed = model.squashed ++ List.map .index caught
-                , session = List.foldl (\currant -> Session.replaceChar currant.position '*') model.session caught
-                , lastSquash = caught |> List.reverse |> List.head |> Maybe.map .position
-              }
+                    else
+                        max model.untilNext gapMilliseconds
+            }
                 |> withMarks
-            , [ PlaySound CorrectSound ]
-            )
+    in
+    ( next
+    , if List.isEmpty nowRight then
+        []
+
+      else
+        [ PlaySound CorrectSound ]
+    )
 
 
-{-| A shy, cheeky currant runs back to where the last one was squashed as
-soon as the cursor gets onto its line or column, and waits there as long
-as a new one would. Only one waits in that spot at a time.
--}
-runBack : Model -> ( Model, List Effect )
-runBack model =
-    case model.lastSquash of
-        Just hole ->
-            let
-                cursor =
-                    cursorSpot model
-
-                holeTaken =
-                    List.any (\currant -> currant.position == hole) model.currants
-
-                runs currant =
-                    currant.runsBack && not holeTaken && Table.isInSight cursor (Table.spotOf currant.position)
-
-                -- Only the first that wants to run goes; another waits its turn.
-                runner =
-                    model.currants |> List.filter runs |> List.head |> Maybe.map .index
-            in
-            if runner /= Nothing then
-                ( { model
-                    | currants =
-                        List.map
-                            (\currant ->
-                                if Just currant.index == runner then
-                                    { currant | position = hole, age = 0, runsBack = False }
-
-                                else
-                                    currant
-                            )
-                            model.currants
-                  }
-                    |> withMarks
-                , [ PlaySound PortalSound ]
-                )
-
-            else
-                ( model, [] )
-
-        Nothing ->
-            ( model, [] )
-
-
-{-| Time passing: currants age and roll away, new ones hop off the cake,
-and when the last letter is gone the closing story starts.
+{-| Time passing: wrong letters age and the mouse runs off with them, it
+swaps new ones, and when the address is right after the last swap the
+closing story starts.
 -}
 flow : Float -> Model -> ( Model, List Effect )
 flow milliseconds model =
     case model.difficulty of
         Just difficulty ->
-            if Story.isPlaying model.story then
+            if Story.isPlaying model.story && not model.finished then
                 let
                     aged =
-                        List.map (\currant -> { currant | age = currant.age + milliseconds }) model.currants
+                        List.map (\swap -> { swap | age = swap.age + milliseconds }) model.swaps
 
                     ( gone, staying ) =
-                        List.partition (\currant -> currant.age > lifetime difficulty) aged
+                        List.partition (\swap -> swap.age > lifetime difficulty) aged
+
+                    hurryAt =
+                        lifetime difficulty - hurryMilliseconds
 
                     startedHurrying =
-                        List.any (\currant -> currant.age > lifetime difficulty - hurryMilliseconds && currant.age - milliseconds <= lifetime difficulty - hurryMilliseconds) staying
+                        List.any (\swap -> swap.age > hurryAt && swap.age - milliseconds <= hurryAt) staying
 
                     next =
                         { model
-                            | currants = staying
-                            , escaped = model.escaped ++ List.map .index gone
-                            , untilNext = model.untilNext - milliseconds
-                            , gwOnly = model.gwOnly && List.isEmpty gone
+                            | swaps = staying
+                            , escaped = model.escaped + List.length gone
+                            , leftWrong = model.leftWrong ++ List.map .position gone
+                            , untilNext =
+                                if List.isEmpty gone then
+                                    model.untilNext - milliseconds
+
+                                else
+                                    gapMilliseconds
                         }
 
                     marked =
@@ -457,7 +455,7 @@ flow milliseconds model =
                         else
                             [ PlaySound ErrorSound, ShowToast (.curiouser >> .escaped) ]
                 in
-                spawn marked |> Tuple.mapSecond ((++) escapeEffects) |> andThen finishIfDone
+                spawn difficulty marked |> Tuple.mapSecond ((++) escapeEffects) |> andThen finishIfDone
 
             else
                 ( model, [] )
@@ -466,65 +464,144 @@ flow milliseconds model =
             ( model, [] )
 
 
-spawn : Model -> ( Model, List Effect )
-spawn model =
-    let
-        letter =
-            model.letters |> List.drop model.nextLetter |> List.head
-    in
-    case letter of
-        Just char ->
-            if model.untilNext <= 0 && List.length model.currants < atOnce model then
+spawn : Difficulty -> Model -> ( Model, List Effect )
+spawn difficulty model =
+    if model.spawned < total difficulty && model.untilNext <= 0 && List.length model.swaps < atOnce difficulty model.spawned then
+        let
+            trick =
+                stageOf difficulty model.spawned
+
+            ( placed, seed ) =
+                Random.step (place trick model) model.seed
+        in
+        case placed of
+            Just ( position, letter ) ->
                 let
-                    stage =
-                        stageOf model model.nextLetter
-
-                    trick =
-                        Maybe.withDefault LastChange stage
-
-                    taken =
-                        Core.head (Session.buffer model.session) :: List.map .position model.currants
-
-                    ( spot, seed ) =
-                        Random.step
-                            (Table.place trick (cursorSpot model)
-                                |> Random.andThen
-                                    (\placed ->
-                                        if List.member (Table.positionOf placed) taken then
-                                            Table.placeAway (cursorSpot model)
-
-                                        else
-                                            Random.constant placed
-                                    )
-                            )
-                            model.seed
-
-                    currant =
-                        { index = model.nextLetter
-                        , letter = char
-                        , position = Table.positionOf spot
-                        , age = 0
-                        , trick = trick
-                        , runsBack = trick == LastChange && model.lastSquash /= Nothing
-                        }
-
                     newStage =
-                        model.nextLetter == 0 || stage /= stageOf model (model.nextLetter - 1)
+                        model.spawned == 0 || trick /= stageOf difficulty (model.spawned - 1)
                 in
                 ( { model
-                    | currants = model.currants ++ [ currant ]
-                    , nextLetter = model.nextLetter + 1
+                    | swaps = model.swaps ++ [ { index = model.spawned, position = position, age = 0, trick = trick } ]
+                    , session = Session.replaceChar position letter model.session
+                    , spawned = model.spawned + 1
                     , untilNext = gapMilliseconds
                     , seed = seed
                   }
                     |> withMarks
                 , PlaySound TickSound
                     :: (if newStage then
-                            [ ShowToast (.curiouser >> .newTrick >> (\newTrick -> newTrick (keysOf stage))) ]
+                            [ ShowToast (.curiouser >> .newTrick >> (\newTrick -> newTrick (keysOf trick))) ]
 
                         else
                             []
                        )
+                )
+
+            Nothing ->
+                ( { model | untilNext = gapMilliseconds, seed = seed }, [] )
+
+    else
+        ( model, [] )
+
+
+{-| Where the mouse swaps a letter, and the wrong letter it puts there. Only
+right letters the player can type are swapped, never the one under the
+cursor. For `f`, the wrong letter doesn't come up between the cursor and
+it, so `f` and that letter lands on it straight away.
+-}
+place : Trick -> Model -> Random.Generator (Maybe ( Int, Char ))
+place trick model =
+    let
+        text =
+            Core.toString (Session.buffer model.session)
+
+        cursor =
+            Core.head (Session.buffer model.session)
+
+        lineOf position =
+            String.left position text |> String.indexes "\n" |> List.length
+
+        taken =
+            List.map .position model.swaps ++ model.leftWrong
+
+        candidates =
+            List.map2 Tuple.pair (String.toList model.goal) (String.toList text)
+                |> List.indexedMap (\index ( wanted, actual ) -> ( index, wanted, actual ))
+                |> List.filter (\( index, wanted, actual ) -> wanted == actual && List.member wanted swappable && index /= cursor && not (List.member index taken))
+                |> List.map (\( index, _, _ ) -> index)
+
+        fits position =
+            case trick of
+                Near ->
+                    lineOf position == lineOf cursor && abs (position - cursor) <= 3
+
+                Find ->
+                    lineOf position == lineOf cursor && position - cursor >= 4
+
+                OtherLine ->
+                    lineOf position /= lineOf cursor
+
+                LastChange ->
+                    abs (position - cursor) >= 6
+
+        -- With nothing ahead on the cursor's line, `f` still gets there
+        -- across lines, as in Helix.
+        nearlyFits position =
+            trick == Find && position - cursor >= 4
+
+        preferred =
+            case ( List.filter fits candidates, List.filter nearlyFits candidates ) of
+                ( [], [] ) ->
+                    candidates
+
+                ( [], nearly ) ->
+                    nearly
+
+                ( fitting, _ ) ->
+                    fitting
+
+        letterFor position =
+            let
+                others =
+                    List.filter (\letter -> Just letter /= goalCharAt model position) swappable
+
+                between =
+                    String.slice (cursor + 1) position text |> String.toList
+
+                clear =
+                    List.filter (\letter -> not (List.member letter between)) others
+            in
+            case ( trick, clear, others ) of
+                ( Find, first :: rest, _ ) ->
+                    Random.uniform first rest
+
+                ( _, _, first :: rest ) ->
+                    Random.uniform first rest
+
+                _ ->
+                    Random.constant 'a'
+    in
+    case preferred of
+        first :: rest ->
+            Random.uniform first rest
+                |> Random.andThen (\position -> letterFor position |> Random.map (\letter -> Just ( position, letter )))
+
+        [] ->
+            Random.constant Nothing
+
+
+finishIfDone : Model -> ( Model, List Effect )
+finishIfDone model =
+    case model.difficulty of
+        Just difficulty ->
+            if not model.finished && model.spawned >= total difficulty && List.isEmpty model.swaps && List.isEmpty (wrongPositions model) && Story.isPlaying model.story then
+                ( { model
+                    | finished = True
+                    , story =
+                        Story.conclude (Dialog.say Narrator (.curiouser >> .finale1))
+                            [ Dialog.say Alice (.curiouser >> .finale2) ]
+                  }
+                , [ PlaySound PickupSound ]
                 )
 
             else
@@ -534,85 +611,57 @@ spawn model =
             ( model, [] )
 
 
-{-| The closing story; after a chapter of nothing but `gw`, every one a
-catch, the Cheshire Cat turns up in it.
--}
-finishIfDone : Model -> ( Model, List Effect )
-finishIfDone model =
-    if model.nextLetter >= List.length model.letters && List.isEmpty model.currants && not (List.isEmpty model.letters) && Story.isPlaying model.story then
-        let
-            cheshire =
-                model.gwOnly && List.length model.squashed == List.length model.letters
-
-            ending =
-                if cheshire then
-                    [ Dialog.say Alice (.curiouser >> .finale2)
-                    , Dialog.say Narrator (.curiouser >> .cheshireAppears)
-                    , Dialog.say CheshireCat (.curiouser >> .cheshireSays)
-                    ]
-
-                else
-                    [ Dialog.say Alice (.curiouser >> .finale2) ]
-        in
-        ( { model | story = Story.conclude (Dialog.say Narrator (.curiouser >> .finale1)) ending, cheshire = cheshire }
-        , if cheshire then
-            [ PlaySound PickupSound, PlaySound PortalSound ]
-
-          else
-            [ PlaySound PickupSound ]
-        )
-
-    else
-        ( model, [] )
-
-
 withMarks : Model -> Model
 withMarks model =
     let
-        hurrying currant =
-            currant.age > lifetime (Maybe.withDefault Easy model.difficulty) - hurryMilliseconds
+        hurryAt =
+            lifetime (Maybe.withDefault Easy model.difficulty) - hurryMilliseconds
+
+        classAt position =
+            case List.filter (\swap -> swap.position == position) model.swaps of
+                swap :: _ ->
+                    if swap.age > hurryAt then
+                        "wrong-letter hurry"
+
+                    else
+                        "wrong-letter"
+
+                [] ->
+                    "wrong-letter still"
     in
     { model
         | marks =
-            List.map
-                (\currant ->
-                    { position = currant.position
-                    , text = currant.letter
-                    , class =
-                        if hurrying currant then
-                            "currant hurry"
-
-                        else
-                            "currant"
-                    }
-                )
-                model.currants
+            wrongPositions model
+                |> List.map
+                    (\position ->
+                        { position = position
+                        , text = textCharAt model position |> Maybe.withDefault ' '
+                        , class = classAt position
+                        }
+                    )
     }
 
 
 {-| The keys a stage teaches, for the toast.
 -}
-keysOf : Maybe Trick -> String
-keysOf stage =
-    case stage of
-        Just LineEnds ->
-            "gl gh"
+keysOf : Trick -> String
+keysOf trick =
+    case trick of
+        Near ->
+            "r"
 
-        Just FileEnds ->
-            "gg ge"
+        Find ->
+            "f ;"
 
-        Just RealLines ->
-            "gj gk"
+        OtherLine ->
+            "gg ge gh gl"
 
-        Just LastChange ->
-            "g."
-
-        Nothing ->
+        LastChange ->
             "g."
 
 
 {-| The difficulty sets the most tarts there are (easy 1, challenge 2,
-mad 3); currants that roll away can cost some of them.
+mad 3); letters the mouse got away with can cost some of them.
 -}
 score : Model -> Contract.Score
 score model =
@@ -620,14 +669,11 @@ score model =
         difficulty =
             Maybe.withDefault Easy model.difficulty
 
-        missed =
-            List.length model.escaped
-
         forMisses =
-            if missed <= 1 then
+            if model.escaped <= 1 then
                 3
 
-            else if missed <= 3 then
+            else if model.escaped <= 3 then
                 2
 
             else
@@ -636,7 +682,7 @@ score model =
     { tarts = min (Difficulty.tarts difficulty) forMisses
     , stats =
         [ { label = .results >> .difficulty, value = \texts -> Difficulty.name texts difficulty }
-        , { label = .curiouser >> .squashed, value = \_ -> String.fromInt (List.length model.squashed) ++ "/" ++ String.fromInt (List.length model.letters) }
+        , { label = .curiouser >> .fixed, value = \_ -> String.fromInt model.fixed ++ "/" ++ String.fromInt (total difficulty) }
         , { label = .results >> .keystrokes, value = \_ -> String.fromInt (Session.keystrokes model.session) }
         ]
     }
@@ -652,21 +698,26 @@ view context model =
 
 
 {-| Everything the chapter shows; `view` holds back the instructions while
-the opening story plays.
+the opening story plays. Until the difficulty is picked, the address
+follows the language setting.
 -}
 scene : Context -> Model -> Contract.View msg
 scene context model =
     let
-        buffer =
-            Session.buffer model.session
+        session =
+            if model.difficulty == Nothing then
+                Session.start context.texts.curiouser.address
 
-        stage =
-            stageOf model (max 0 (model.nextLetter - 1))
+            else
+                model.session
+
+        buffer =
+            Session.buffer session
     in
     { stage =
         Html.div [ A.class "stage-scene" ]
-            [ Html.Lazy.lazy2 viewCake context.texts.curiouser.cake (List.length model.squashed)
-            , Html.Lazy.lazy2 viewTable model.session model.marks
+            [ Html.Lazy.lazy viewBanner (List.length model.swaps)
+            , Html.Lazy.lazy2 viewText session model.marks
             , if model.difficulty == Nothing && Story.isPlaying model.story then
                 DifficultyChoice.view
                     { texts = context.texts
@@ -680,19 +731,19 @@ scene context model =
                 Html.text ""
             , Story.view context.texts model.story
             ]
-    , panel = viewPanel context.texts model stage
+    , panel = viewPanel context.texts model
     , status =
         { mode = Editor.View.modeName buffer
         , file = file
-        , pendingKeys = String.join " " (Session.recentKeys model.session)
+        , pendingKeys = String.join " " (Session.recentKeys session)
         , position = Editor.View.position buffer
         }
     }
 
 
-viewTable : Session -> List Mark -> Html msg
-viewTable session marks =
-    Editor.View.viewWith { labels = Session.jumpLabels session, marks = marks } (Session.buffer session)
+viewText : Session -> List Mark -> Html msg
+viewText session marks =
+    Editor.View.viewWith { labels = [], marks = marks } (Session.buffer session)
 
 
 difficultyInfo : Texts -> Difficulty -> String
@@ -708,27 +759,41 @@ difficultyInfo texts difficulty =
             texts.curiouser.madInfo
 
 
-hintFor : Texts -> Maybe Trick -> String
-hintFor texts stage =
-    case stage of
-        Just LineEnds ->
-            texts.curiouser.lineEnds
+{-| The one hint that helps right now: `r` just changed more than one
+letter, the letters left to fix at the end, or the latest stage's way there.
+-}
+hint : Texts -> Difficulty -> Model -> String
+hint texts difficulty model =
+    let
+        wrong =
+            wrongPositions model
 
-        Just FileEnds ->
-            texts.curiouser.fileEnds
+        byPlayer =
+            List.filter (\position -> not (List.member position (List.map .position model.swaps ++ model.leftWrong))) wrong
+    in
+    if not (List.isEmpty byPlayer) then
+        texts.curiouser.hintOverwrote
 
-        Just RealLines ->
-            texts.curiouser.realLines
+    else if model.spawned >= total difficulty && List.isEmpty model.swaps && not (List.isEmpty wrong) then
+        texts.curiouser.hintCleanUp
 
-        Just LastChange ->
-            texts.curiouser.lastChange
+    else
+        case stageOf difficulty (max 0 (model.spawned - 1)) of
+            Near ->
+                texts.curiouser.hintNear
 
-        Nothing ->
-            texts.curiouser.allCheeky
+            Find ->
+                texts.curiouser.hintFind
+
+            OtherLine ->
+                texts.curiouser.hintLines
+
+            LastChange ->
+                texts.curiouser.hintLastChange
 
 
-viewPanel : Texts -> Model -> Maybe Trick -> Html msg
-viewPanel texts model stage =
+viewPanel : Texts -> Model -> Html msg
+viewPanel texts model =
     case model.difficulty of
         Nothing ->
             Html.div [ A.class "panel-content" ]
@@ -739,51 +804,26 @@ viewPanel texts model stage =
         Just difficulty ->
             Html.div [ A.class "panel-content" ]
                 [ Html.span [ A.class "eyebrow" ] [ Html.text (Difficulty.name texts difficulty) ]
-                , Html.p [ A.class "big" ] [ Html.text (hintFor texts stage) ]
+                , Html.p [ A.class "big" ] [ Html.text (hint texts difficulty model) ]
                 , Html.div [ A.class "stats" ]
-                    [ Html.span [] [ Html.text texts.curiouser.currants, Html.b [ A.class "currant-letters" ] [ Html.text (lettersSoFar model) ] ]
-                    , Html.span [] [ Html.text texts.curiouser.squashed, Html.b [] [ Html.text (String.fromInt (List.length model.squashed) ++ "/" ++ String.fromInt (List.length model.letters)) ] ]
+                    [ Html.span [] [ Html.text texts.curiouser.fixed, Html.b [] [ Html.text (String.fromInt model.fixed ++ "/" ++ String.fromInt (total difficulty)) ] ]
                     ]
                 ]
 
 
-{-| The letters squashed so far, a dot for each that rolled away, an
-underscore for each still to come.
+{-| Alice, grown tall, at the table; the mouse beside the address while it
+is swapping.
 -}
-lettersSoFar : Model -> String
-lettersSoFar model =
-    model.letters
-        |> List.indexedMap
-            (\index letter ->
-                if List.member index model.squashed then
-                    letter
-
-                else if List.member index model.escaped then
-                    '·'
-
-                else
-                    '_'
-            )
-        |> String.fromList
-
-
-{-| The glass box with the little cake on the table, Alice beside it.
--}
-viewCake : String -> Int -> Svg msg
-viewCake label squashedCount =
-    let
-        labelWidth =
-            toFloat (String.length label * 7 + 8)
-    in
+viewBanner : Int -> Svg msg
+viewBanner swapping =
     Svg.svg [ SA.viewBox "0 0 320 56", SA.class "banner" ]
         [ Svg.rect [ SA.width "320", SA.height "56", SA.fill "#4a3060" ] []
         , Svg.rect [ SA.y "44", SA.width "320", SA.height "12", SA.fill "#5a3d73" ] []
-        , Svg.rect [ SA.x "60", SA.y "20", SA.width "70", SA.height "24", SA.fill "#bfe6f0", SA.fillOpacity "0.25" ] []
-        , Svg.rect [ SA.x "60", SA.y "20", SA.width "70", SA.height "1", SA.fill "#bfe6f0" ] []
-        , Svg.rect [ SA.x "70", SA.y "32", SA.width "50", SA.height "12", SA.fill "#efba5d" ] []
-        , Svg.rect [ SA.x "70", SA.y "30", SA.width "50", SA.height "3", SA.fill "#f4ead2" ] []
-        , Svg.rect [ SA.x (String.fromFloat (95 - labelWidth / 2)), SA.y "6", SA.width (String.fromFloat labelWidth), SA.height "12", SA.fill "#f4ead2" ] []
-        , Svg.text_ [ SA.x "95", SA.y "15", SA.class "bottle-label", SA.textAnchor "middle" ] [ Svg.text label ]
-        , Svg.text_ [ SA.x "250", SA.y "28", SA.class "bottle-label", SA.textAnchor "middle" ] [ Svg.text (String.repeat (min 12 squashedCount) "•") ]
-        , Sprite.viewAt { x = 200, y = 12, pixelSize = 2 } Sprites.alice
+        , Svg.rect [ SA.x "60", SA.y "34", SA.width "80", SA.height "10", SA.fill "#f4ead2" ] []
+        , Sprite.viewAt { x = 200, y = 0, pixelSize = 2.3 } Sprites.alice
+        , if swapping > 0 then
+            Sprite.viewAt { x = 110, y = 22, pixelSize = 2 } Sprites.mouse
+
+          else
+            Sprite.viewAt { x = 20, y = 32, pixelSize = 2 } Sprites.mouse
         ]
