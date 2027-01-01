@@ -177,17 +177,12 @@ suite =
                     |> press [ "k", "Enter" ]
                     |> readStory
                     |> press [ "1" ]
-                    |> typeIn "9liyou"
-                    |> press [ "Escape" ]
-                    |> typeIn ("j" ++ String.repeat 9 "h" ++ "ihardly")
-                    |> press [ "Escape" ]
-                    |> typeIn "jllitemper"
-                    |> press [ "Escape" ]
+                    |> typeIn "5wdj8hwdj2xd4wdj4wd"
                     -- The closing story has two lines: Enter shows each in full, Enter goes on.
                     |> press (List.repeat 4 "Enter")
                     |> Expect.all
                         [ ProgramTest.expectViewHas [ text "Chapter complete!" ]
-                        , portValues "saveProgress" (Decode.field "caterpillar" Decode.int) (Expect.equal [ 1 ])
+                        , portValues "saveProgress" (Decode.field "pool-of-tears" Decode.int) (Expect.equal [ 1 ])
                         , press [ "Enter" ] >> ProgramTest.expectViewHas [ text "The end, for now" ]
                         ]
         , test "chapter 3: open the little door's locks, then Next leads into Drink Me" <|
@@ -249,9 +244,10 @@ suite =
                         |> ProgramTest.clickButton "⛶ Fullscreen"
                         |> press [ "Enter" ]
                         |> ProgramTest.clickButton "Unlock all chapters (for grown-ups)"
-                        |> press [ "k", "Enter" ]
+                        |> press [ "j", "j", "Enter" ]
                         |> readStory
-                        |> press [ "1", "i", "y" ]
+                        -- Chapter 3: the first hint, then i and its two-line dialog (#93).
+                        |> press [ "1", "Enter", "Enter", "i", "Enter", "Enter", "Enter", "Enter" ]
                         |> ProgramTest.ensureViewHas [ text "INSERT" ]
                         |> press [ "j", "k" ]
                         |> ProgramTest.expectViewHas [ text "NORMAL" ]
@@ -260,9 +256,10 @@ suite =
             \_ ->
                 newPlayer
                     |> ProgramTest.clickButton "Unlock all chapters (for grown-ups)"
-                    |> press [ "k", "Enter" ]
+                    |> press [ "j", "j", "Enter" ]
                     |> readStory
-                    |> press [ "1", "i", "y" ]
+                    -- Chapter 3: the first hint, then i and its two-line dialog (#93).
+                    |> press [ "1", "Enter", "Enter", "i", "Enter", "Enter", "Enter", "Enter" ]
                     |> ProgramTest.ensureViewHas [ text "INSERT" ]
                     |> ProgramTest.simulateIncomingPort "keydown" (keyEvent { key = "[", ctrl = True })
                     |> ProgramTest.expectViewHas [ text "NORMAL" ]
