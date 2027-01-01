@@ -108,12 +108,6 @@ h2{margin:0;font-family:var(--display);font-weight:400;font-size:22px}
 .columns{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 .column,.goal{display:flex;flex-direction:column;gap:6px;min-width:0}
 @media (max-width:640px){.columns{grid-template-columns:1fr}}
-.checklist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:3px}
-.checklist li{padding-left:2.4em;position:relative}
-.checklist li::before{content:"[ ]";position:absolute;left:0;font-family:var(--mono);font-size:22px;line-height:1.5;color:var(--muted)}
-.checklist li.done{color:var(--muted)}
-.checklist li.done::before{content:"[x]";color:var(--mint)}
-.checklist li.now{color:var(--honey)}
 .goal-text{margin:0;font-family:var(--mono);font-size:16.5px;line-height:1.2;color:var(--lavender);background:var(--midnight);padding:8px 10px}
 .goal-text.long{font-size:13.5px}
 .goal-line{white-space:pre-wrap;overflow-wrap:anywhere;padding-left:1.5em;text-indent:-1.5em}

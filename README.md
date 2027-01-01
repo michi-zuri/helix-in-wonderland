@@ -13,7 +13,6 @@ Keyboards: German and Swiss QWERTZ, US QWERTY, French AZERTY.
 | 4 | Drink Me | changing words quickly with `e`, `c` and `.` (repeat), the letters `e`, `c`, `i` and the full stop |
 | 5 | Curiouser and Curiouser | Helix's `r` (replace), `f` (find) and jumps `gh gl gg ge g.` (fix the letters a mouse swaps) |
 | 6 | The Pool of Tears | select first, then act: `w x`, then `d`; `u` undoes; counts like `3w`, `2x`; `gh` to the line start |
-| 7 | Advice from a Caterpillar | more Insert mode: `a` after the cursor; challenge adds wrong words and line endings (`gl a`), mad a whole garbled poem with a line to delete (`x d`) |
 
 Each chapter earns up to three tarts. A chapter opens once the one before it
 has at least one; a button on the title screen opens everything for grown-ups.
@@ -74,7 +73,6 @@ src/
   Chapter/DrinkMe.elm       chapter 4
   Chapter/Curiouser.elm     chapter 5
   Chapter/Pool.elm          chapter 6
-  Chapter/Caterpillar.elm   chapter 7
   Editor/Core.elm           a pure model of Helix: text, selection, modes, commands
   Editor/Keymap.elm         which key means which editor command
   Editor/Session.elm        one player working on one text: buffer, keystrokes, locks

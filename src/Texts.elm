@@ -1,6 +1,6 @@
 module Texts exposing
     ( Texts, ChapterInfo, ResultTexts, EndTexts
-    , RabbitHoleTexts, HallTexts, LittleDoorTexts, DrinkMeTexts, CuriouserTexts, PoolTexts, CaterpillarTexts
+    , RabbitHoleTexts, HallTexts, LittleDoorTexts, DrinkMeTexts, CuriouserTexts, PoolTexts
     , forLanguage
     )
 
@@ -14,7 +14,7 @@ Story lines come from Lewis Carroll's 1865 book (public domain) or are newly
 written for the game; the German versions are our own translations.
 
 @docs Texts, ChapterInfo, ResultTexts, EndTexts
-@docs RabbitHoleTexts, HallTexts, LittleDoorTexts, DrinkMeTexts, CuriouserTexts, PoolTexts, CaterpillarTexts
+@docs RabbitHoleTexts, HallTexts, LittleDoorTexts, DrinkMeTexts, CuriouserTexts, PoolTexts
 @docs forLanguage
 
 -}
@@ -57,7 +57,6 @@ type alias Texts =
     , drinkMe : DrinkMeTexts
     , curiouser : CuriouserTexts
     , pool : PoolTexts
-    , caterpillar : CaterpillarTexts
     }
 
 
@@ -190,6 +189,7 @@ type alias LittleDoorTexts =
     , slips : String
     , ourBest : String
     , goal : String
+    , escTip : String
     }
 
 
@@ -304,47 +304,6 @@ type alias PoolTexts =
     }
 
 
-{-| Chapter 7's texts. Easy has gaps to fill (`gaps`, `answer`). Challenge
-mixes missing words (`i`), a word missing at a line's end (`a`) and wrong
-words (`w` then `c`). Mad is the poem Alice recites to the Caterpillar in
-the book, "You are old, Father William", as she gets it wrong: wrong words,
-missing words, line endings and a line that doesn't belong (`x` then `d`).
-`madBest` is our own best keystroke count for it; a test plays that way.
--}
-type alias CaterpillarTexts =
-    { intro1 : String
-    , intro2 : String
-    , intro3 : String
-    , intro4 : String
-    , finale1 : String
-    , finale2 : String
-    , gaps : String
-    , answer : String
-    , challengeStart : String
-    , challengeAnswer : String
-    , madStart : String
-    , madAnswer : String
-    , madBest : Int
-    , chooseTitle : String
-    , chooseHint : String
-    , easyInfo : String
-    , challengeInfo : String
-    , madInfo : String
-    , hintFind : String
-    , hintChange : String
-    , hintAppend : String
-    , hintTyping : String
-    , ourBest : String
-    , pressI : String
-    , typeWord : String
-    , pressEsc : String
-    , fillAll : Int -> String
-    , goal : String
-    , tip : String
-    , escTip : String
-    }
-
-
 forLanguage : Language -> Texts
 forLanguage language =
     case language of
@@ -396,9 +355,6 @@ english =
                 WhiteRabbit ->
                     "White Rabbit"
 
-                Caterpillar ->
-                    "Caterpillar"
-
                 Mouse ->
                     "Mouse"
     , layoutDetected = \layout -> "Your keyboard looks like " ++ layout ++ ". Switched."
@@ -429,9 +385,6 @@ english =
 
                 PoolOfTears ->
                     { name = "The Pool of Tears", skill = "Helix: w x select, d deletes, u undo, counts", lesson = "Select first, then act: w or x, then d. u undoes." }
-
-                CaterpillarsAdvice ->
-                    { name = "Advice from a Caterpillar", skill = "Helix: i and a insert, Esc returns", lesson = "i inserts before, a after, Esc goes back to NORMAL." }
     , results =
         { title = "Chapter complete!"
         , next = "Next"
@@ -580,6 +533,7 @@ english =
         , slips = "Key slipped"
         , ourBest = "Our best"
         , goal = "What the lines should say:"
+        , escTip = "If Esc does nothing in your browser, Ctrl+[ works too."
         }
     , drinkMe =
         { intro1 = "On the table stood a little bottle. Round its neck was a paper label with the words DRINK ME printed in large letters."
@@ -708,81 +662,6 @@ english =
         , wrongDeletion = "A poem word went missing. Press u to undo."
         , idea = "Helix: select first, then act."
         }
-    , caterpillar =
-        { intro1 = "On the top of a large mushroom sat a large blue Caterpillar, with its arms folded."
-        , intro2 = "Who are YOU?"
-        , intro3 = "Some of the words are missing. You know how from the little door: move to a gap, press i, type, then Esc back to NORMAL."
-        , intro4 = "Something new: a inserts after the cursor instead of before it. Handy at the end of a line."
-        , finale1 = "One side will make you grow taller, and the other side will make you grow shorter."
-        , finale2 = "And with that, the Caterpillar got down off the mushroom and crawled away into the grass."
-        , gaps =
-            lines
-                [ "\"Who are ?\" said the Caterpillar."
-                , "\"I  know, sir, just at present.\""
-                , "\"Keep your ,\" said the Caterpillar."
-                ]
-        , answer =
-            lines
-                [ "\"Who are you?\" said the Caterpillar."
-                , "\"I hardly know, sir, just at present.\""
-                , "\"Keep your temper,\" said the Caterpillar."
-                ]
-        , pressI = "Move the cursor onto the ? and press i. NORMAL turns into INSERT."
-        , typeWord = "Type the missing word."
-        , pressEsc = "Press Esc to go back to NORMAL."
-        , fillAll = \filled -> "Fill all three gaps (" ++ String.fromInt filled ++ " of 3), then end in NORMAL."
-        , challengeStart =
-            lines
-                [ "\"What do you mean by this?\" said the Caterpillar sternly."
-                , "\"Explain !\""
-                , "\"I can't explain myself, I'm afraid, sir,\" said"
-                , "\"Keep your hat,\" said the Caterpillar."
-                ]
-        , challengeAnswer =
-            lines
-                [ "\"What do you mean by that?\" said the Caterpillar sternly."
-                , "\"Explain yourself!\""
-                , "\"I can't explain myself, I'm afraid, sir,\" said Alice"
-                , "\"Keep your temper,\" said the Caterpillar."
-                ]
-        , madStart =
-            lines
-                [ "\"You are young, Father William,\" the old man said,"
-                , "\"And your hair has become white;"
-                , "And yet you incessantly sit on your hat -"
-                , "Do you think, at your age, it is right?\""
-                , "And the Caterpillar smoked his long pipe."
-                , "\"In my youth,\" Father William replied to his"
-                , "\"I feared it might tickle the brain;"
-                , "But, now that I'm sure I have none,"
-                , "Why, I do it again and"
-                ]
-        , madAnswer =
-            lines
-                [ "\"You are old, Father William,\" the young man said,"
-                , "\"And your hair has become very white;"
-                , "And yet you incessantly stand on your head -"
-                , "Do you think, at your age, it is right?\""
-                , "\"In my youth,\" Father William replied to his son,"
-                , "\"I feared it might injure the brain;"
-                , "But, now that I'm perfectly sure I have none,"
-                , "Why, I do it again and again.\""
-                ]
-        , madBest = 101
-        , chooseTitle = "How grumpy is the Caterpillar?"
-        , chooseHint = "j / k to choose · Enter to start"
-        , easyInfo = "Fill the gaps."
-        , challengeInfo = "Gaps, wrong words and line endings."
-        , madInfo = "Alice recites a whole poem, all wrong."
-        , hintFind = "Compare with the goal. A word missing: i inserts before the cursor. A wrong word: select it with w, then c. A line that doesn't belong: x, then d."
-        , hintChange = "Selected! c deletes the selection and starts inserting: type the right word."
-        , hintAppend = "At the end of a line, a inserts after the cursor (gl gets you there)."
-        , hintTyping = "Type, then go back to NORMAL with Esc."
-        , ourBest = "Our best"
-        , goal = "What the Caterpillar really said:"
-        , tip = "a inserts after the cursor. c deletes a selection and starts inserting."
-        , escTip = "If Esc does nothing in your browser, Ctrl+[ works too."
-        }
     }
 
 
@@ -822,9 +701,6 @@ german =
                 WhiteRabbit ->
                     "Weisses Kaninchen"
 
-                Caterpillar ->
-                    "Raupe"
-
                 Mouse ->
                     "Maus"
     , layoutDetected = \layout -> "Deine Tastatur sieht nach " ++ layout ++ " aus. Umgestellt."
@@ -855,9 +731,6 @@ german =
 
                 PoolOfTears ->
                     { name = "Der Tränenteich", skill = "Helix: w x wählen, d löscht, u zurück, Zahlen", lesson = "Erst auswählen, dann handeln: w oder x, dann d. u macht rückgängig." }
-
-                CaterpillarsAdvice ->
-                    { name = "Die Raupe gibt Rat", skill = "Helix: i und a einfügen, Esc zurück", lesson = "i fügt davor ein, a dahinter, Esc zurück zu NORMAL." }
     , results =
         { title = "Kapitel geschafft!"
         , next = "Weiter"
@@ -1006,6 +879,7 @@ german =
         , slips = "Herausgerutscht"
         , ourBest = "Unser Rekord"
         , goal = "So sollen die Zeilen lauten:"
+        , escTip = "Wenn Esc im Browser nicht geht, funktioniert auch Strg+[."
         }
     , drinkMe =
         { intro1 = "Auf dem Tisch stand ein Fläschchen. Um seinen Hals hing ein Zettel mit grossen Buchstaben: TRINK MICH."
@@ -1133,80 +1007,5 @@ german =
         , goal = "So soll das Gedicht lauten:"
         , wrongDeletion = "Ein Wort aus dem Gedicht fehlt jetzt. Drücke u."
         , idea = "Helix: erst auswählen, dann handeln."
-        }
-    , caterpillar =
-        { intro1 = "Oben auf einem grossen Pilz sass eine grosse blaue Raupe mit verschränkten Armen."
-        , intro2 = "Wer bist DU?"
-        , intro3 = "Ein paar Wörter fehlen. Wie das geht, weisst du von der kleinen Tür: zur Lücke gehen, i drücken, tippen, dann mit Esc zurück zu NORMAL."
-        , intro4 = "Neu: a fügt hinter dem Cursor ein statt davor. Praktisch am Ende einer Zeile."
-        , finale1 = "Die eine Seite lässt dich wachsen, die andere Seite lässt dich schrumpfen."
-        , finale2 = "Und damit kletterte die Raupe vom Pilz und kroch davon ins Gras."
-        , gaps =
-            lines
-                [ "\"Wer bist ?\" fragte die Raupe."
-                , "\"Das  ich kaum sagen, mein Herr.\""
-                , "\"Bleib ,\" sagte die Raupe."
-                ]
-        , answer =
-            lines
-                [ "\"Wer bist du?\" fragte die Raupe."
-                , "\"Das kann ich kaum sagen, mein Herr.\""
-                , "\"Bleib ruhig,\" sagte die Raupe."
-                ]
-        , pressI = "Geh mit dem Cursor auf das ? und drücke i. Aus NORMAL wird INSERT."
-        , typeWord = "Tippe das fehlende Wort."
-        , pressEsc = "Drücke Esc, um zurück zu NORMAL zu kommen."
-        , fillAll = \filled -> "Füll alle drei Lücken (" ++ String.fromInt filled ++ " von 3) und ende in NORMAL."
-        , challengeStart =
-            lines
-                [ "\"Was meinst du dazu?\", fragte die Raupe streng."
-                , "\"Erkläre !\""
-                , "\"Ich kann mich nicht erklären, fürchte ich\", sagte"
-                , "\"Bewahre die Mütze\", sagte die Raupe."
-                ]
-        , challengeAnswer =
-            lines
-                [ "\"Was meinst du damit?\", fragte die Raupe streng."
-                , "\"Erkläre dich!\""
-                , "\"Ich kann mich nicht erklären, fürchte ich\", sagte Alice"
-                , "\"Bewahre die Fassung\", sagte die Raupe."
-                ]
-        , madStart =
-            lines
-                [ "\"Du bist jung, Vater William\", sprach der alte Mann,"
-                , "\"und dein Haar ist weiss und dünn;"
-                , "doch du sitzt auf dem Hut, so oft man nur kann."
-                , "Hat das in deinem Alter noch Sinn?\""
-                , "Und die Raupe rauchte die lange Pfeife."
-                , "\"In der Jugend\", sprach Vater William zum"
-                , "\"da hatte ich Angst um mein Ohr;"
-                , "doch jetzt weiss ich, ich habe keins schon,"
-                , "drum steh ich und steh auf der"
-                ]
-        , madAnswer =
-            lines
-                [ "\"Du bist alt, Vater William\", sprach der junge Mann,"
-                , "\"und dein Haar ist schon weiss und dünn;"
-                , "doch du stehst auf dem Kopf, so oft man nur kann."
-                , "Hat das in deinem Alter noch Sinn?\""
-                , "\"In der Jugend\", sprach Vater William zum Sohn,"
-                , "\"da hatte ich Angst um mein Hirn;"
-                , "doch jetzt weiss ich sicher, ich habe keins schon,"
-                , "drum steh ich und steh auf der Stirn.\""
-                ]
-        , madBest = 100
-        , chooseTitle = "Wie mürrisch ist die Raupe?"
-        , chooseHint = "j / k zum Wählen · Enter zum Starten"
-        , easyInfo = "Füll die Lücken."
-        , challengeInfo = "Lücken, falsche Wörter und Zeilenenden."
-        , madInfo = "Alice sagt ein ganzes Gedicht auf, alles falsch."
-        , hintFind = "Vergleiche mit dem Ziel. Fehlt ein Wort: i fügt vor dem Cursor ein. Ein falsches Wort: Wähle es mit w aus, dann c. Eine Zeile, die nicht hineingehört: x, dann d."
-        , hintChange = "Ausgewählt! c löscht die Auswahl und beginnt mit dem Einfügen: Tippe das richtige Wort."
-        , hintAppend = "Am Ende einer Zeile fügt a hinter dem Cursor ein (mit gl kommst du hin)."
-        , hintTyping = "Tippe, dann mit Esc zurück zu NORMAL."
-        , ourBest = "Unser Rekord"
-        , goal = "Was die Raupe wirklich sagt:"
-        , tip = "a fügt hinter dem Cursor ein. c löscht eine Auswahl und beginnt mit dem Einfügen."
-        , escTip = "Wenn Esc im Browser nicht geht, funktioniert auch Strg+[."
         }
     }

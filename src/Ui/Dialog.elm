@@ -103,9 +103,6 @@ portrait speaker =
                 WhiteRabbit ->
                     Just Sprites.whiteRabbit
 
-                Caterpillar ->
-                    Just Sprites.caterpillar
-
                 Mouse ->
                     Just Sprites.mouse
     in

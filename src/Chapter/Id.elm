@@ -11,12 +11,11 @@ type ChapterId
     | DrinkMe
     | Curiouser
     | PoolOfTears
-    | CaterpillarsAdvice
 
 
 all : List ChapterId
 all =
-    [ RabbitHole, HallOfDoors, LittleDoor, DrinkMe, Curiouser, PoolOfTears, CaterpillarsAdvice ]
+    [ RabbitHole, HallOfDoors, LittleDoor, DrinkMe, Curiouser, PoolOfTears ]
 
 
 {-| 1-based, as shown on the title screen.
@@ -42,13 +41,11 @@ number id =
         PoolOfTears ->
             6
 
-        CaterpillarsAdvice ->
-            7
-
 
 {-| Stable name for saving progress. Never change these: saved games use them.
 Retired names are never used again: "rabbit-hole-right-hand" (#69, folded
-back into the Rabbit Hole in #72).
+back into the Rabbit Hole in #72) and "caterpillar" (chapter 7, deleted in
+#144).
 -}
 toKey : ChapterId -> String
 toKey id =
@@ -70,9 +67,6 @@ toKey id =
 
         PoolOfTears ->
             "pool-of-tears"
-
-        CaterpillarsAdvice ->
-            "caterpillar"
 
 
 next : ChapterId -> Maybe ChapterId

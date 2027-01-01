@@ -4,7 +4,7 @@ module Chapter.Pool exposing (Model, Msg(..), init, update, view)
 then act. The player cleans a poem with `w` (select the next word), `x`
 (select the line), `d` (delete) and `u` (undo), with counts like `3w` and
 `2x`, and `gh` to jump to the start of the line (see `Editor.Session`). `e` and `b` wait for a later chapter, and
-Insert-mode keys for chapter 7.
+so does Insert mode.
 
 Three difficulties (see `Texts.PoolTexts` for the poems):
 
@@ -240,8 +240,8 @@ choose texts key model =
             ( model, [] )
 
 
-{-| Moving, `w`, `x`, `d`, `u` and counts. `e` and `b` come in a later
-chapter, inserting text in chapter 7.
+{-| Moving, `w`, `x`, `d`, `u` and counts. `e`, `b` and inserting text
+stay locked here.
 -}
 isUnlocked : Command -> Bool
 isUnlocked command =

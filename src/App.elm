@@ -21,7 +21,6 @@ frames and ports.
 
 -}
 
-import Chapter.Caterpillar as Caterpillar
 import Chapter.Contract as Contract exposing (Context, Effect(..), Score)
 import Chapter.Curiouser as Curiouser
 import Chapter.DrinkMe as DrinkMe
@@ -91,7 +90,6 @@ type Chapter
     | DrinkMeChapter DrinkMe.Model
     | CuriouserChapter Curiouser.Model
     | PoolChapter Pool.Model
-    | CaterpillarChapter Caterpillar.Model
 
 
 type alias Toast =
@@ -497,9 +495,6 @@ newChapter seed id =
         PoolOfTears ->
             PoolChapter (Pool.init seed)
 
-        CaterpillarsAdvice ->
-            CaterpillarChapter Caterpillar.init
-
 
 chapterId : Chapter -> ChapterId
 chapterId chapter =
@@ -521,9 +516,6 @@ chapterId chapter =
 
         PoolChapter _ ->
             PoolOfTears
-
-        CaterpillarChapter _ ->
-            CaterpillarsAdvice
 
 
 {-| Every chapter has the same two messages, a key and a frame; this turns
@@ -563,9 +555,6 @@ stepChapter ctx input chapter =
         PoolChapter model ->
             run Pool.update Pool.KeyPressed Pool.Frame PoolChapter model
 
-        CaterpillarChapter model ->
-            run Caterpillar.update Caterpillar.KeyPressed Caterpillar.Frame CaterpillarChapter model
-
 
 viewChapter : Context -> Chapter -> Contract.View Msg
 viewChapter ctx chapter =
@@ -587,9 +576,6 @@ viewChapter ctx chapter =
 
         PoolChapter model ->
             Pool.view ctx model
-
-        CaterpillarChapter model ->
-            Caterpillar.view ctx model
 
 
 
